@@ -42,8 +42,8 @@ the **pure logic is testable without spawning a worker process**:
   subagents or a browser (subagents and skills cross via `agent` — name or inline `{prompt}` with the
   SKILL.md body; only MCP/browser steps stay on the host). Measured live 2026-09-27: an inline persona
   is followed, the repo's `.claude/skills` is visible (inside cwd), `~/.claude/skills` and
-  `~/.claude/plugins` are not — a skill's bundled files outside cwd never reach the worker. `sessionStartContext` and
-  the managed CLAUDE.md block carry the same two points. `delegate`, `explore`, `run_filtered`,
+  `~/.claude/plugins` need a skill handoff to expose bundled files. The full AA tier summary appears in
+  `delegate.level` on the MCP surface. In profile `full`, `delegate`, `explore`, `run_filtered`,
   `web_lookup`, `fan_out` and `rate` register with
   `_meta: { "anthropic/alwaysLoad": true }` so Claude Code (≥2.1.121) eagerly loads their schemas.
   Secondary tools (`read_slice` since 2026-11-16, `generate_image`, `follow_up`, `bridge_stats`, `decide`) stay deferred.
@@ -93,11 +93,16 @@ the **pure logic is testable without spawning a worker process**:
   generates it from `TIERS`, `syncSkill` writes `<root>/polyagent/SKILL.md` for each of `SKILL_ROOTS`
   (`~/.claude/skills` and `~/.agents/skills`; `POLYAGENT_SKILL_ROOTS` overrides). The always-loaded
   `CLAUDE.md` block routes; the skill loads on demand and carries the how-to (worker prompt shape,
-  `deny`, `agent` handover, `follow_up` `mode:'ask'`, `rate` scale). Ownership is the
+  `engine` overrides, `deny` matching, `agent` handover, `follow_up` `mode:'ask'`, `rate` scale). Ownership is the
   `<!-- polyagent-mcp-managed: routing-skill v=… -->` marker: a same-name file without it is user-owned
   and never written. `npm run install-skill` (`src/installSkill.ts`, `--dry-run`) creates it; boot only
   refreshes marked copies, never creates, never throws. `POLYAGENT_SKILL=off` disables the boot refresh.
-- `doctor.ts` / `doctorCli.ts` — `npm run doctor`: `savingsVerdict` (puro) diz se o setup poupa custo do host (codex saudável) ou "não poupa cota" (só claude: a reserva é a assinatura do host), e `doctorCli` mede o custo fixo subindo o servidor real com `POLYAGENT_CLAUDE_MD/SKILL=off`. Números e achado de `files: ["dist"]` (o hook não vai no npm) em `research/2026-11-20-custo-fixo.md`.
+- `doctor.ts` / `doctorCli.ts` — `npm run doctor` inicia o servidor de `dist/` com os syncs de CLAUDE.md e skill
+  desligados. O custo fixo soma descrição e JSON do `inputSchema` das tools alwaysLoad, instruções do
+  servidor e texto do `SessionStart` quando disponível e ativo. `savingsVerdict` avalia a saúde das engines
+  e se a configuração poupa custo do host. `test/fixed-cost.test.ts` mede o perfil `full` a partir do código
+  fonte e aplica `FIXED_COST_CEILING` (só desce). Os dois leem a superfície por `src/serverSurface.ts` e somam
+  com `fixedCostTotal`; a frase AA vem só de `AA_LINE` em `claudeMd.ts`. Medição e método em `research/2026-11-30-code-mode-e-custo-fixo.md`.
 
 ### Engines & tiers (multi-CLI)
 
@@ -568,10 +573,12 @@ points, all in `cli.ts`:
   `execvp`) e o fallback de engine continua decidindo pelo
   `isCodexEnvError` sobre a message/stderr. Não colapse os canais de volta: a classificação de causa
   (cota, rate limit, auth) depende do stdout preservado.
-- **`alwaysLoad` follows the install profile** (`src/profile.ts`, env `POLYAGENT_PROFILE`, default `full`): every `_meta` is `alwaysLoadMeta(PROFILE, "<tool>")`; `minimal` keeps only `delegate`, `explore`, `run_filtered` (-4,519 chars, about 1.1k tokens, `research/2026-11-20-custo-fixo.md`). Do not hardcode `_meta: { "anthropic/alwaysLoad": true }` again.
+- **`alwaysLoad` follows the install profile** (`src/profile.ts`, env `POLYAGENT_PROFILE`, default `full`).
+  Use `alwaysLoadMeta(PROFILE, "<tool>")`. Profile `minimal` preloads `delegate`, `explore` and `run_filtered`.
+  The doctor reports the cost difference between the profiles.
 - **`bridge_stats` opens with a log-only delegation report** (`src/delegationReport.ts`, last 7 days): days with worker calls, calls per engine/outcome, calls on the `claude` engine (same subscription as a Claude Code host), calls on a non-primary engine (fallback or explicit `engine`; the log cannot tell them apart), calls per level. The fan_out result receipt carries `resultReceipt: true` so it is not counted as a worker call. It never says "saved"; the host-cost comparison needs transcripts and lives in issue #106.
 - **`delegate` warns on tiny tasks** (`isTinyTaskRequest`/`appendTinyTaskHint` in `prompts.ts`, env `POLYAGENT_TINY_GUARD`, default on): a deterministic surface heuristic (≤ 400 chars, ≤ 1 file path, no batch words, no commit/PR/build) that appends one line to the result. It warns after the run and never blocks; the limit (short prompt hiding big work passes) is in the code comment. Do not turn it into a block without new evidence.
-- **Core tools are `alwaysLoad`.** `delegate`, `explore`, `run_filtered`, `web_lookup`,
+- **Core tools are `alwaysLoad` in `full`.** `delegate`, `explore`, `run_filtered`, `web_lookup`,
   `fan_out` and `rate` register with
   `_meta: { "anthropic/alwaysLoad": true }` so Claude Code (≥2.1.121) eagerly loads their schemas
   instead of deferring them. Deferred tools lose to always-loaded native Read/Grep — that was the
@@ -648,8 +655,8 @@ até skills básicas para um worker. Usar `Skill` nativamente é válido; `deleg
   via `PreToolUse`, mas o lembrete no início da sessão chega antes da escolha da ferramenta.
   `sessionStartContext()` injects it as `additionalContext` before the first tool decision and
   pre-marks `preload` in the dedup file so the PreToolUse piggyback never repeats it.
-  `sessionStartContext()` and `AGENT_PREF_BODY` não citam mais `fast_delegate` (removido); antes: prefer it over
-  `delegate` for simple/urgent work where speed matters more than picking a level.
+  O texto mantém os seletores do ToolSearch e a preferência por `explore()` direto. As instruções
+  MCP cobrem o roteamento geral. O `SubagentStart` recebe o texto mais completo de `AGENT_PREF_BODY`.
 - Fail-open on errors: any error → print nothing, exit 0. SubagentStart and SessionStart paths are
   unchanged by redirect mode.
 - Padrão virou `nudge` porque os estudos `research/2026-11-15-piloto-controlado.md` e `research/2026-11-15-limiar-tamanho.md` mediram que delegar tarefa pequena custa mais (tiny +67%) e o bloqueio forçava esse caminho; `redirect` segue disponível por env.

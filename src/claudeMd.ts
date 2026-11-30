@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { LEVELS, TIERS } from "./cli.js";
+import { LEVELS, TIERS, type Level } from "./cli.js";
 
 // Bloco gerenciado no CLAUDE.md global do usuário: o host lê esse arquivo em toda sessão, então é
 // o canal mais forte para rotear (o `instructions` do server e as descrições das tools competem
@@ -44,13 +44,17 @@ export const nodeClaudeMdFs: ClaudeMdFs = {
   write: (path, text) => writeFileSync(path, text),
 };
 
-function tierLine(): string {
-  return LEVELS
-    .map((level) => {
-      const { primary } = TIERS[level];
-      return `${level}=${primary.engine} ${primary.model} ${primary.effort ?? ""}`.trim();
-    })
-    .join(", ");
+// Frase AA das superfícies TS (delegate.level, bloco do CLAUDE.md, skill). O hook .mjs e
+// jevDecisions.ts repetem o texto; test/tools.test.ts confere o hook.
+export const AA_LINE = "AA index v5: Luna max 28 / US$0.15, Sol 6.2 medium 53 / cost not published, Astra xhigh 62 / ~US$2.5 estimated";
+
+export function tierEntry(level: Level): string {
+  const { primary } = TIERS[level];
+  return `${level}=${primary.engine} ${primary.model} ${primary.effort ?? ""}`.trim();
+}
+
+export function tierLine(): string {
+  return LEVELS.map(tierEntry).join(", ");
 }
 
 export function renderPolyagentBlock(version: string): string {
@@ -59,7 +63,7 @@ export function renderPolyagentBlock(version: string): string {
 ## polyagent-mcp routing
 
 - Reading and locating: \`explore\` (map/search the repo), \`read_slice\` (a slice of a known file), \`run_filtered\` (noisy command, keep the signal), \`web_lookup\` (docs/web). Native Read only right before an Edit of that file.
-- Execution: \`delegate(prompt, level)\` for self-contained work (features, bugfixes, multi-file edits, builds, commits, PRs). \`level\` is a quoted string: \`"low"\`, \`"middle"\` or \`"high"\`, never a bare name without quotes. Levels: ${tierLine()}. AA index v5: Luna max 28 / US$0.15, Sol 6.2 medium 53 / cost not published, Astra xhigh 62 / ~US$2.5 estimated. Low/middle cover most work; high is expensive and runs on codex; its reserve shares the Claude Code subscription. Pick the lowest level that can do it.
+- Execution: \`delegate(prompt, level)\` for self-contained work (features, bugfixes, multi-file edits, builds, commits, PRs). \`level\` is a quoted string: \`"low"\`, \`"middle"\` or \`"high"\`, never a bare name without quotes. Levels: ${tierLine()}. ${AA_LINE}. Low/middle cover most work; high is expensive and runs on codex; its reserve shares the Claude Code subscription. Pick the lowest level that can do it.
 - When the whole task is self-contained AND medium-sized or larger (several functions plus tests, a batch, a multi-file feature), call \`delegate\` with the full task FIRST, before using \`explore\`/\`read_slice\`/native Read to look at the repo yourself. Measured on real pilots (\`research/2026-11-15-piloto-controlado.md\`, \`research/2026-11-15-limiar-tamanho.md\`): delegating upfront cut the host's API-cost proxy by 25-48% there, but a one-line or tiny fix cost more when delegated (do it yourself); merely having polyagent available, with no upfront delegation, did not save anything by itself. Explore first only when you must decide SOMETHING (which file, which approach) before a worker could run alone.
 - Worker prompts must stand alone: say where to work, how to verify it is done, and ask for one task per call.
 - Grade worker results with \`rate(session_id, 1-5)\`.

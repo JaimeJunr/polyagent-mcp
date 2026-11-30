@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { engineHealthy } from "../src/cli.js";
-import { estimateTokens, hookDisabled, renderDoctor, savingsVerdict } from "../src/doctor.js";
+import { estimateTokens, hookDisabled, measureToolCost, renderDoctor, savingsVerdict } from "../src/doctor.js";
 
 describe("savingsVerdict", () => {
   it("diz que poupa custo do host quando o codex está saudável", () => {
@@ -63,6 +63,23 @@ describe("estimateTokens e renderDoctor", () => {
     expect(text).toContain("estimativa");
     expect(text).toContain("codex");
     expect(text).toContain("19300");
+  });
+
+  it("mede e detalha só a descrição e o JSON do inputSchema de cada tool", () => {
+    const cost = measureToolCost({
+      name: "example",
+      description: "short",
+      inputSchema: { type: "object", properties: {} },
+      _meta: { "anthropic/alwaysLoad": true },
+    });
+    expect(cost).toEqual({ name: "example", descriptionChars: 5, schemaChars: 33 });
+    const text = renderDoctor({
+      engines: [],
+      verdict: savingsVerdict([], []),
+      fixedCost: { alwaysLoadChars: 38, alwaysLoadBreakdown: [cost], instructionsChars: 10, hookChars: 1 },
+    });
+    expect(text).toContain("49 caracteres");
+    expect(text).toContain("example: 5 descrição + 33 schema");
   });
 });
 

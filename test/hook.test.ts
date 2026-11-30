@@ -99,13 +99,14 @@ describe("decide — Read (threshold 300, dedup por arquivo)", () => {
 });
 
 describe("sessionStartContext — preload injetado no início da sessão", () => {
-  it("inclui as ferramentas core no fallback ToolSearch e lista as secundárias", () => {
-    const text = sessionStartContext();
-    expect(text).toMatch(/ToolSearch/);
-    expect(text).toMatch(/mcp__polyagent__generate_image/);
-    expect(text).toMatch(/mcp__polyagent__decide/);
-    expect(text).toMatch(/mcp__polyagent__fan_out/);
-    expect(text).toMatch(/read_slice/);
+  it("inclui 11 ferramentas em dois seletores ToolSearch", () => {
+    const selectors = [...sessionStartContext().matchAll(/ToolSearch\("select:([^"]+)"\)/g)]
+      .map((match) => match[1].split(","));
+    expect(selectors).toEqual([
+      ["delegate", "explore", "read_slice", "run_filtered", "web_lookup", "fan_out", "rate"]
+        .map((name) => `mcp__polyagent__${name}`),
+      ["generate_image", "follow_up", "bridge_stats", "decide"].map((name) => `mcp__polyagent__${name}`),
+    ]);
   });
 
   it("explica que as tools core, inclusive fan_out, estão alwaysLoad", () => {
@@ -119,52 +120,8 @@ describe("sessionStartContext — preload injetado no início da sessão", () =>
     expect(sessionStartContext()).not.toMatch(/fast_delegate/);
   });
 
-  it("cobre o buraco do Bash grep: menciona preferir explore/read_slice sobre Read/Grep", () => {
-    const text = sessionStartContext();
-    expect(text).toMatch(/read_slice|explore/);
-    expect(text).toMatch(/Bash|Grep|Read/);
-  });
-
-  it("passa a filosofia orquestrador: offload de commit/PR/edição mecânica pro delegate", () => {
-    const text = sessionStartContext();
-    expect(text).toMatch(/delegate\(/);
-    expect(text).toMatch(/orchestrat/i);
-    expect(text).toMatch(/grunt|commits\b/i);
-  });
-
-  it("enquadra delegate como executor E juiz (high = Astra xhigh), Task só pra subagent especializado", () => {
-    const text = sessionStartContext();
-    expect(text).toMatch(/delegate\(prompt, level\)/);
-    expect(text).toMatch(/DEFAULT/);
-    // High preserva o julgamento caro no Codex; só a reserva usa cota Claude do host.
-    expect(text).toMatch(/judgment/i);
-    expect(text).toMatch(/high/i);
-    expect(text).toMatch(/GPT-6\.2 Astra xhigh/i);
-    expect(text).toContain("middle (GPT-6.2 Sol medium on codex)");
-    // Task fica só pra subagent com toolset próprio, não pra julgamento genérico
-    expect(text).toMatch(/specialized|toolset/i);
-  });
-
-  it("separa o polyagent de um MCP server chamado codex fora do ar", () => {
-    const text = sessionStartContext();
-    expect(text).toMatch(/MCP server named "codex"/);
-    expect(text).toMatch(/says nothing about polyagent/);
-  });
-
-  it("tarefa com skills, subagents ou browser não é tudo-ou-nada", () => {
-    const text = sessionStartContext();
-    expect(text).toMatch(/not all-or-nothing/);
-    expect(text).toMatch(/agent: \{ skill: "plugin:name" \}/);
-    expect(text).not.toMatch(/inline \{prompt\}/);
-    expect(text).toMatch(/only steps that need an MCP server or a browser stay with you/i);
-    expect(text).toMatch(/mounted read-only/);
-    expect(text).toMatch(/agent:.{0,3}<name>/);
-  });
-
-  it("empurra explore() direto em vez de spawnar o subagente Explore (caro)", () => {
-    const text = sessionStartContext();
-    expect(text).toMatch(/explore\(/);
-    expect(text).toMatch(/Explore/); // o subagente nativo
+  it("prefere explore() direto ao subagente Explore", () => {
+    expect(sessionStartContext()).toMatch(/explore\(question\) directly instead of spawning the Explore subagent/);
   });
 });
 
@@ -598,7 +555,8 @@ describe("UserPromptSubmit — contexto de rota (subprocess)", () => {
 });
 
 describe("hook named delegate levels", () => {
-  it.each([sessionStartContext(), subagentStartContext("Explore")])("advertises the three names without removed variants", (text) => {
+  it("mantém os três níveis no SubagentStart", () => {
+    const text = subagentStartContext("Explore");
     expect(text).toMatch(/low.*GPT-6 Luna max/);
     expect(text).toMatch(/middle.*GPT-6.2 Sol medium/);
     expect(text).toMatch(/high.*GPT-6\.2 Astra/);
