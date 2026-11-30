@@ -1,3 +1,4 @@
+import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { Engine } from "./cli.js";
 import type { Profile } from "./profile.js";
 
@@ -20,6 +21,7 @@ export interface EngineStatus {
 
 export interface FixedCost {
   alwaysLoadChars: number;
+  alwaysLoadBreakdown?: ToolCost[];
   instructionsChars: number;
   /** null quando o hook não vem com a instalação (o pacote npm publica só dist/). */
   hookChars: number | null;
@@ -28,6 +30,33 @@ export interface FixedCost {
   profile?: Profile;
   /** Schemas que o perfil minimal manteria sempre carregados; base do "tiraria N". */
   minimalAlwaysLoadChars?: number;
+}
+
+export interface ToolCost {
+  name: string;
+  descriptionChars: number;
+  schemaChars: number;
+}
+
+export function isAlwaysLoaded(tool: Tool): boolean {
+  return tool._meta?.["anthropic/alwaysLoad"] === true;
+}
+
+export function measureToolCost(tool: Tool): ToolCost {
+  return {
+    name: tool.name,
+    descriptionChars: (tool.description ?? "").length,
+    schemaChars: JSON.stringify(tool.inputSchema).length,
+  };
+}
+
+export function toolCostChars(costs: ToolCost[]): number {
+  return costs.reduce((sum, cost) => sum + cost.descriptionChars + cost.schemaChars, 0);
+}
+
+// Uma só fórmula para o doctor e para o teste-catraca (test/fixed-cost.test.ts).
+export function fixedCostTotal(fixed: Pick<FixedCost, "alwaysLoadChars" | "instructionsChars" | "hookChars">): number {
+  return fixed.alwaysLoadChars + fixed.instructionsChars + (fixed.hookChars ?? 0);
 }
 
 export function hookDisabled(mode: string | undefined): boolean {
@@ -100,11 +129,12 @@ export function savingsVerdict(installed: Engine[], unhealthy: Engine[]): Saving
 
 function fixedCostLines(fixed: FixedCost | null, error?: string): string[] {
   if (!fixed) return [`Custo fixo: não medido (${error ?? "servidor não subiu"}).`];
-  const hook = fixed.hookDisabled ? 0 : fixed.hookChars ?? 0;
-  const total = fixed.alwaysLoadChars + fixed.instructionsChars + hook;
+  const total = fixedCostTotal({ ...fixed, hookChars: fixed.hookDisabled ? 0 : fixed.hookChars });
   return [
     `Custo fixo por sessão (estimativa, 4 caracteres por token): ${total} caracteres, cerca de ${estimateTokens(total)} tokens.`,
-    `  schemas das tools sempre carregadas: ${fixed.alwaysLoadChars}`,
+    `  descrições + schemas das tools sempre carregadas: ${fixed.alwaysLoadChars}`,
+    ...(fixed.alwaysLoadBreakdown ?? []).map(({ name, descriptionChars, schemaChars }) =>
+      `    ${name}: ${descriptionChars} descrição + ${schemaChars} schema`),
     `  instruções do servidor: ${fixed.instructionsChars}`,
     `  texto do hook no início da sessão: ${fixed.hookDisabled ? "desligado (POLYAGENT_HOOK_MODE=off)" : fixed.hookChars ?? "não instalado"}`,
     ...profileLines(fixed),

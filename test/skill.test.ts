@@ -37,6 +37,43 @@ describe("renderPolyagentSkill", () => {
     expect(SKILL).toMatch(/rate\(/);
     expect(SKILL).toMatch(/agent: \{ skill:/);
   });
+
+  it("documenta a precedência, os defaults e os requisitos do override de engine", () => {
+    const text = SKILL.replace(/\s+/g, " ");
+    for (const key of [
+      "POLYAGENT_EXPLORE_ENGINE", "POLYAGENT_RUN_FILTERED_ENGINE", "POLYAGENT_WEB_LOOKUP_ENGINE",
+      "POLYAGENT_EXPLORE_MODEL", "POLYAGENT_EXPLORE_EFFORT", "POLYAGENT_OPENCODE_MODEL",
+    ]) {
+      expect(text).toContain(`\`${key}\``);
+    }
+    expect(text).toContain("the tier model and effort are not inherited");
+    expect(text).toContain("OpenCode defaults to \`openrouter/inception/mercury-2\`");
+    expect(text).toContain("Explicit OpenCode models must use \`provider/model\`");
+    expect(text).toMatch(/web_lookup.*only accepts `codex` or `claude`/);
+    expect(text).toContain("Read-only tools need the sandbox with any non-Codex engine.");
+    expect(text).toContain("The web cascade stops at Claude.");
+  });
+
+  it("documenta o matching, os limites e o requisito de sandbox de deny", () => {
+    const text = SKILL.replace(/\s+/g, " ");
+    expect(text).toContain("exit 126");
+    expect(text).toContain("the subcommand after global options");
+    expect(text).toContain("ordered subsequence of exact tokens");
+    expect(text).toContain("Only commands on PATH are caught");
+    expect(text).toContain("indirect runs (\`npm run migrate\`)");
+    expect(text).toContain("not a security boundary");
+    expect(text).toContain("Requires bwrap and is refused when \`POLYAGENT_SANDBOX=off\`.");
+  });
+
+  it("documenta a resolução e o handoff de agent para todos os engines", () => {
+    const text = SKILL.replace(/\s+/g, " ");
+    expect(text).toContain('agent: "<name>"');
+    expect(text).toContain("from the worker project's, host project's or home \`.claude/agents\` and from \`~/.claude/plugins\`.");
+    expect(text).toContain('agent: { skill: "plugin:name" }');
+    expect(text).toContain("Its SKILL.md becomes the persona, and its folder (including \`scripts/\` and \`references/\`) is mounted read-only");
+    expect(text).toContain('agent: { prompt: "..." }\` skips file lookup');
+    expect(text).toContain("Claude uses \`--append-system-prompt\`, Grok uses \`--rules\`, Codex uses \`developer_instructions\`, and Cursor, OpenCode, Kimi and Muse prefix the prompt.");
+  });
 });
 
 describe("syncSkill", () => {

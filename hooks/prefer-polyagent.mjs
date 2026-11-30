@@ -291,39 +291,17 @@ export function promptRouteContext(prompt) {
  * que não casa com nenhum matcher, então o preload nunca chegava. Injetar no início
  * da sessão fecha esse buraco: o lembrete existe ANTES da primeira decisão de tool,
  * independente de o modelo usar Bash grep ou a tool nativa.
- * @example sessionStartContext() // → "polyagent MCP ... Run ToolSearch(...) ONCE ..."
+ * O servidor já entrega as instruções de roteamento ao host.
  */
 export function sessionStartContext() {
   return (
-    "polyagent MCP (fleet of cheap/fast coding-agent workers) is available. Core tools are marked alwaysLoad on Claude " +
-    "Code 2.1.121+; older hosts may defer them, so use " +
+    "For locating or mapping code, call polyagent explore(question) directly instead of spawning the Explore subagent. " +
+    "Core tools (including fan_out) are alwaysLoad in the full profile on Claude Code 2.1.121+. If a required schema is missing, use " +
     'ToolSearch("select:mcp__polyagent__delegate,mcp__polyagent__explore,' +
     'mcp__polyagent__read_slice,mcp__polyagent__run_filtered,mcp__polyagent__web_lookup,' +
-    'mcp__polyagent__fan_out,mcp__polyagent__rate") if a required schema is missing. ' +
-    "Secondary tools may be deferred; load generate_image, follow_up, bridge_stats, or decide with " +
+    'mcp__polyagent__fan_out,mcp__polyagent__rate"). Load other deferred tools when needed with ' +
     'ToolSearch("select:mcp__polyagent__generate_image,mcp__polyagent__follow_up,' +
-    'mcp__polyagent__bridge_stats,mcp__polyagent__decide") when needed. For PURE reading/locating/web with no edit ahead, ' +
-    "prefer explore/read_slice/run_filtered/web_lookup over Read, Grep, or Bash grep. " +
-    "You are the ORCHESTRATOR, not the implementer: delegate(prompt, level) is your DEFAULT for BOTH " +
-    "execution AND judgment. For a tiny or one-line fix do it yourself: delegating cost more in the size experiment. low (GPT-6 Luna max on codex) for mechanical work — features, bugfixes, multi-file " +
-    "edits, commits, PRs, tickets, grunt-work, running/fixing builds. middle (GPT-6.2 Sol medium on codex) handles harder implementation and analysis. " +
-    "Low/middle cover most work. high (GPT-6.2 Astra xhigh on codex) is EXPENSIVE and runs on codex; its reserve shares the Claude Code host subscription. " +
-    "AA index v5: Luna max 28 / US$0.15, Sol 6.2 medium 53 / cost not published, Astra xhigh 62 / ~US$2.5 estimated. Reserve high for tasks a cheaper level already failed or for a costly verdict — code review, cross-file impact analysis, hard debugging. The worker " +
-    "runs with full read/edit/shell access in cwd. The win of delegating execution AND judgment is context " +
-    "economy: the worker's file reading and raw output never enter your context, whatever the tier. Hand " +
-    "execution (low/middle) and judgment (high, GPT-6.2 Astra xhigh) to delegate, then review the result; edit " +
-    "inline only for a quick one-off you're already positioned for. Only spawn a Task subagent when you " +
-    "need a SPECIALIZED agent with its own toolset (e.g. Playwright/MCP-backed reviewers). " +
-    'polyagent spawns each engine CLI itself (codex exec, claude -p): an MCP server named "codex" failing to ' +
-    "connect says nothing about polyagent, so call the tool instead of guessing. Workers have no MCP servers or " +
-    "browser and do not load your subagents or global/plugin skills on their own, but you can hand them over " +
-    "through delegate's agent param: a subagent with agent: '<name>' (resolved from .claude/agents and plugins), " +
-    "a skill with agent: { skill: \"plugin:name\" } (its folder is mounted read-only, so scripts/ and " +
-    "references/ stay readable). A task is not all-or-nothing: only steps that need an MCP " +
-    "server or a browser stay with you; delegate the rest. " +
-    "For locating/mapping code, call the bridge's explore(question) DIRECTLY instead of spawning the " +
-    "native Explore subagent — the bridge runs on GPT-6 Luna (cheap) while a spawned " +
-    "Explore would run on your expensive model."
+    'mcp__polyagent__bridge_stats,mcp__polyagent__decide").'
   );
 }
 

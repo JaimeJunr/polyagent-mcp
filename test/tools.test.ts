@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { AA_LINE } from "../src/claudeMd.js";
 
 const repoRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const indexSrc = readFileSync(path.join(repoRoot, "src", "index.ts"), "utf8");
@@ -26,11 +27,11 @@ describe("tool surface (US-003)", () => {
     expect(indexSrc).not.toMatch(/Two-phase work/);
     // o resto do roteamento continua intacto
     expect(indexSrc).toMatch(/self-contained implementation, commits, PRs/);
-    expect(indexSrc).toMatch(/Worker tools return a session_id for follow_up; decide returns structured JSON\. Results can be graded with rate\./);
+    expect(indexSrc).toMatch(/Worker tools return a session_id for follow_up\. decide returns structured JSON\. Results can be graded with rate\./);
   });
 
   it("as instructions do server roteiam comparação e veredito arriscado para fan_out", () => {
-    expect(indexSrc).toMatch(/comparing 2\+ approaches or cross-checking a risky verdict → fan_out \(mode consensus\)/);
+    expect(indexSrc).toMatch(/compare 2\+ approaches, or cross-check a risky verdict with fan_out \(mode consensus\)/);
   });
 
   it("as instructions separam o polyagent de um MCP server chamado codex", () => {
@@ -39,7 +40,8 @@ describe("tool surface (US-003)", () => {
   });
 
   it("as instructions mandam delegar o resto quando a tarefa precisa de skills, subagents ou browser", () => {
-    expect(indexSrc).toMatch(/not all-or-nothing/);
+    expect(indexSrc).toContain("Workers have no MCP servers or browser.");
+    expect(indexSrc).toContain("Delegate the rest.");
     expect(indexSrc).toMatch(/a skill with agent: \{ skill: 'plugin:name' \}/);
     expect(indexSrc).toMatch(/mounted read-only/);
     expect(indexSrc).toMatch(/only steps that need an MCP server or a browser stay with you/i);
@@ -47,23 +49,20 @@ describe("tool surface (US-003)", () => {
     expect(indexSrc).toMatch(/agent:.{0,3}<name>/);
   });
 
-  it("instructions anunciam a escada AA atual antes dos schemas deferred", () => {
-    expect(indexSrc).toContain(
-      "levels: low=GPT-6 Luna max, middle=GPT-6.2 Sol medium, high=GPT-6.2 Astra xhigh; AA index v5: Luna max 28 / US$0.15, Sol 6.2 medium 53 / cost not published, Astra xhigh 62 / ~US$2.5 estimated",
-    );
+  it("as instructions referenciam delegate.level e preservam o alerta de custo", () => {
+    expect(indexSrc).toContain("See delegate.level. Low/middle cover most work. High is expensive.");
   });
 
-  it("a descrição do param level manda passar o nome como string JSON entre aspas", () => {
-    // host mandou {"level": middle} sem aspas várias vezes: JSON inválido, recusado antes de chegar ao server
-    const desc = indexSrc.match(/level: z\.preprocess\(legacyLevel, z\.enum\(LEVELS\)\)\s*\.describe\("((?:[^"\\]|\\.)*)"/)?.[1] ?? "";
-    expect(desc).toContain('{\\"level\\": \\"<name>\\"}');
-    for (const l of ["low", "middle", "high"]) expect(desc).toContain(`\\"${l}\\"`);
-    expect(desc).toMatch(/quoted JSON string/);
+  it("as instructions preservam a fronteira de roteamento e a exceção para tarefas pequenas", () => {
+    expect(indexSrc).toContain("over native Read, Grep, WebSearch, or Bash for pure reading, locating, web lookup, and grunt work");
+    expect(indexSrc).toContain("Use native Read only when you are about to edit that file");
+    expect(indexSrc).toContain("For a tiny or one-line fix, do it yourself");
+    expect(indexSrc).toContain("Reserve native subagents for specialized host tools.");
   });
 
-  it("a descrição do param agent ensina a passar uma skill por nome com arquivos RO", () => {
-    const desc = indexSrc.match(/const agentDescription =\s*"([^"]*)"/)?.[1] ?? "";
-    expect(desc).toContain("To hand over a skill, pass { skill: 'plugin:name' } (e.g. { skill: 'ivt-quality:security-audit' }): its SKILL.md becomes the persona and its folder (scripts/, references/) is mounted read-only in the worker sandbox.");
+  it("a descrição do param agent mostra os formatos aceitos e indica que a pasta da skill é RO", () => {
+    const delegate = registeredToolBlock("delegate");
+    expect(delegate).toContain("Pass an agent name, inline { prompt }, or { skill: 'plugin:name' } with a read-only skill folder.");
   });
 
   it("sincroniza o bloco do CLAUDE.md no boot, antes de conectar, sem quebrar o startup", () => {
@@ -156,18 +155,14 @@ describe("tool surface (US-003)", () => {
     expect(readme).not.toMatch(/plan\(task\) then build\(plan\)/);
   });
 
-  it("delegate e README descrevem a escada AA atual", () => {
-    const ladder = "AA index v5: Luna max 28 / US$0.15, Sol 6.2 medium 53 / cost not published, Astra xhigh 62 / ~US$2.5 estimated";
-    const delegate = registeredToolBlock("delegate");
-    expect(delegate).toContain(ladder);
-    expect(delegate).toContain("middle=GPT-6.2 Sol medium (codex)");
-    expect(readme.replace(/\s+/g, " ")).toContain(ladder);
+  it("README descreve a escada AA atual", () => {
+    expect(readme.replace(/\s+/g, " ")).toContain(AA_LINE);
     expect(readme).toContain("middle=GPT-6.2 Sol medium (codex)");
   });
 
-  // A mesma evidência deve chegar ao host por todas as superfícies de roteamento.
+  // As superfícies que publicam a escada mantêm a mesma evidência.
   it.each([
-    "src/index.ts", "src/claudeMd.ts", "src/skill.ts", "hooks/prefer-polyagent.mjs",
+    "src/claudeMd.ts", "hooks/prefer-polyagent.mjs",
     "docs/steering.md", "CLAUDE.md",
   ])("%s preserves the shared AA v5 statement", (file) => {
     const text = readFileSync(path.join(repoRoot, file), "utf8");
@@ -210,10 +205,6 @@ describe("deny (delegate)", () => {
   });
 });
 
-it("delegate engine descreve o default OpenCode e a env de override", () => {
-  const delegate = indexSrc.slice(indexSrc.indexOf('server.registerTool(\n  "delegate"'), indexSrc.indexOf('server.registerTool(\n  "explore"'));
-  const desc = delegate.match(/engine: z[\s\S]*?\.describe\("([^"\n]*)"\)/)?.[1];
-  expect(desc).toBeDefined();
-  expect(desc).toContain("openrouter/inception/mercury-2");
-  expect(desc).toContain("POLYAGENT_OPENCODE_MODEL");
+it("delegate.engine indica o efeito do override sobre modelo e esforço", () => {
+  expect(indexSrc).toContain("Override the level's engine (codex|grok|claude|cursor|opencode|kimi|muse); a different engine uses its own model and effort defaults.");
 });

@@ -38,7 +38,7 @@ import {
   fanOutAgreementText, footerSession, runFanOutConsensusGate, withDelegateShadow, withDelegateVerify,
 } from "./jevDecisions.js";
 import {
-  CLAUDE_MD_BOOT_SYNC, CLAUDE_MD_PATH, nodeClaudeMdFs, PACKAGE_VERSION, renderPolyagentBlock, syncClaudeMd,
+  CLAUDE_MD_BOOT_SYNC, CLAUDE_MD_PATH, nodeClaudeMdFs, PACKAGE_VERSION, renderPolyagentBlock, syncClaudeMd, tierLine, AA_LINE,
 } from "./claudeMd.js";
 import { delegationReport, renderDelegationReport } from "./delegationReport.js";
 import { alwaysLoadMeta, resolveProfile } from "./profile.js";
@@ -48,7 +48,18 @@ const server = new McpServer(
   { name: "polyagent-mcp", version: "0.5.0" },
   {
     instructions:
-      "polyagent-mcp offloads work to cheap headless CLIs so you do not spend your own context. Routing: pure reading or locating a specific slice → read_slice; mapping or searching the codebase → explore; running a noisy command and keeping only the signal → run_filtered; web or docs lookup → web_lookup; self-contained implementation, commits, PRs, multi-file edits, or running and fixing a build → delegate (three named levels: low=GPT-6 Luna max, middle=GPT-6.2 Sol medium, high=GPT-6.2 Astra xhigh; AA index v5: Luna max 28 / US$0.15, Sol 6.2 medium 53 / cost not published, Astra xhigh 62 / ~US$2.5 estimated; high is expensive and runs on codex; its reserve shares the Claude Code host subscription, while low/middle cover most work); comparing 2+ approaches or cross-checking a risky verdict → fan_out (mode consensus) instead of judging alone or comparing several delegate runs yourself. Prefer these tools over native Read, Grep, WebSearch, or Bash for pure reading, locating, web lookup, and grunt work; use native Read only when you are about to edit that file. polyagent spawns each engine CLI itself (codex exec, claude -p): an MCP server named \"codex\" failing to connect says nothing about polyagent, so call the tool instead of guessing. Workers have no MCP servers or browser and do not load your subagents or global/plugin skills on their own, but you can hand them over through delegate's agent param: a subagent with agent: '<name>' (resolved from .claude/agents and plugins), a skill with agent: { skill: 'plugin:name' } (its SKILL.md becomes the persona and its folder, with scripts/ and references/, is mounted read-only for the worker). A task is not all-or-nothing: only steps that need an MCP server or a browser stay with you; delegate the rest. For a self-contained task of medium size or larger (several functions plus tests, or a batch), call delegate with the full task BEFORE exploring or reading the repo yourself — measured pilots (research/2026-11-15-piloto-controlado.md, research/2026-11-15-limiar-tamanho.md) found delegating upfront cuts the host's API-cost proxy 25-48% there; for a one-line or tiny fix, do it yourself, because delegating cost more in the size experiment; merely having polyagent available with no upfront delegation did not save anything by itself. Worker tools return a session_id for follow_up; decide returns structured JSON. Results can be graded with rate.",
+      "Route known code slices to read_slice, codebase search and mapping to explore, noisy commands to run_filtered, and web or docs lookup to web_lookup. " +
+      "Prefer polyagent over native Read, Grep, WebSearch, or Bash for pure reading, locating, web lookup, and grunt work. " +
+      "Use native Read only when you are about to edit that file. " +
+      "Use delegate for self-contained implementation, commits, PRs, multi-file edits, build fixes, and code review. " +
+      "For medium or larger tasks (several functions plus tests or a batch), delegate the full task before reading or exploring. " +
+      "For a tiny or one-line fix, do it yourself. See delegate.level. Low/middle cover most work. High is expensive. " +
+      "Get independent second opinions, compare 2+ approaches, or cross-check a risky verdict with fan_out (mode consensus). " +
+      "polyagent spawns the engine CLIs itself. An MCP server named \"codex\" failing to connect says nothing about polyagent. " +
+      "Workers have no MCP servers or browser. Pass a subagent with agent: '<name>', an inline persona with agent: { prompt }, " +
+      "or a skill with agent: { skill: 'plugin:name' } (its folder is mounted read-only). " +
+      "Only steps that need an MCP server or a browser stay with you. Delegate the rest. Reserve native subagents for specialized host tools. " +
+      "Worker tools return a session_id for follow_up. decide returns structured JSON. Results can be graded with rate.",
   },
 );
 
@@ -79,15 +90,9 @@ function verifyingWorker<T>(work: () => Promise<T>, prompt: string): () => Promi
 
 // Params de roteamento compartilhados.
 const routing = {
-  cwd: z.string().optional().describe("Absolute path to the project root. Defaults to the server's cwd."),
-  model: z
-    .string()
-    .optional()
-    .describe("Cursor model id (e.g. 'auto', 'composer-2.5', 'gpt-5.2'). Default 'auto' (cheapest)."),
-  effort: z
-    .string()
-    .optional()
-    .describe("Reasoning effort for parameterized models (e.g. 'low'|'high'). Ignored by 'auto'."),
+  cwd: z.string().optional().describe("Absolute project path; defaults to server cwd."),
+  model: z.string().optional().describe("Engine-specific model override."),
+  effort: z.string().optional().describe("Reasoning effort override."),
 };
 
 // Persona especializada, resolvida no host por resolveAgent. Compartilhada por delegate.
@@ -96,13 +101,8 @@ const agentSchema = z.union([
   z.object({ prompt: z.string(), name: z.string().optional(), model: z.string().optional() }),
   z.object({ skill: z.string() }),
 ]);
-const agentDescription =
-  "Run the worker as a specialized agent/persona. A name (e.g. 'pit:issue-investigator' or 'code-reviewer') is resolved from .claude/agents (project + home) and ~/.claude/plugins — its system prompt is injected via each engine's channel (claude --append-system-prompt, grok --rules, codex developer_instructions, cursor/opencode/kimi/muse prompt prefix). Or pass an inline { prompt } to skip file lookup. Works on every level/engine, not just claude. To hand over a skill, pass { skill: 'plugin:name' } (e.g. { skill: 'ivt-quality:security-audit' }): its SKILL.md becomes the persona and its folder (scripts/, references/) is mounted read-only in the worker sandbox.";
-
-// Comandos bloqueados no sandbox. Só delegate (as que executam): fora do `routing`.
+// Comandos bloqueados no sandbox. Só delegate, fora do `routing`.
 const denySchema = z.array(z.string());
-const denyDescription =
-  "Commands to block inside the worker's sandbox: a command plus the args that identify it, e.g. ['git push', 'rm', 'make db-up', 'npx prisma migrate', 'python manage.py migrate', 'docker compose down']. Outside git the args match as an ordered subsequence of the call's tokens (so `make -j4 db-up` and `docker compose -f x.yml down` are caught; `db-up2` is not); git matches the subcommand after its global options. Only commands on PATH are caught, not scripts run by path (`bin/rails`, `./manage.py`) nor indirect runs (`npm run migrate`). A matching call fails with exit 126 and the worker is told up front. A guardrail against accidents, not a security boundary (the worker could still reach the binary some other way). Requires the bwrap sandbox: refused when POLYAGENT_SANDBOX=off.";
 
 /** Registra a tentativa codex uma única vez, inclusive quando o retry também falha. */
 async function runCursor(opts: RunOpts): Promise<CliResult> {
@@ -249,17 +249,17 @@ server.registerTool(
   {
     _meta: alwaysLoadMeta(PROFILE, "delegate"),
     description:
-      "Delegate a task to a headless coding-agent CLI — the cheap/fast worker with full tool access (read, edit, shell) in cwd. As the orchestrator, offload grunt-work here instead of spending your own expensive tokens: commits, opening/updating PRs, writing tickets/comments, small mechanical or 2-line edits, running a build/test and fixing it, and routine implementation. The required `level` picks one of three named model+effort pairs on the codex/claude subscriptions, with AA index v5: Luna max 28 / US$0.15, Sol 6.2 medium 53 / cost not published, Astra xhigh 62 / ~US$2.5 estimated: low=GPT-6 Luna max (codex, cheapest), middle=GPT-6.2 Sol medium (codex), high=GPT-6.2 Astra xhigh (codex). Pick the lowest level that can do the job. An explicit `engine` overrides the tier, including `opencode`, `kimi` or `muse` for explicit provider/subscription calls; when it differs from the level's primary engine, pass the model expected by that engine because the tier model and effort are not inherited. COST WARNING: high is EXPENSIVE (~US$2.5/task estimated) and runs on codex; its reserve shares the Claude Code host subscription. Use high only when a cheaper level already failed or for frontier reasoning such as hard debugging, cross-file impact, or a costly review verdict. Low/middle cover most work, including implementation. Give a complete, self-contained instruction — the worker does not see your context. Optional `deny` blocks commands (e.g. 'git push', 'rm', 'make db-up', 'npx prisma migrate') inside the sandbox with exit 126 — a guardrail against accidents, not a security boundary.",
+      "Delegate a task to a headless coding-agent CLI — the cheap/fast worker with full tool access (read, edit, shell) in cwd. As the orchestrator, offload grunt-work here instead of spending your own expensive tokens: commits, opening/updating PRs, writing tickets/comments, small mechanical or 2-line edits, running a build/test and fixing it, and routine implementation. See delegate.level; pick the lowest level that can do the job. Low/middle cover most work. High is expensive. Give a complete, self-contained instruction — the worker does not see your context. See the polyagent skill for engine overrides, agent handoff and deny rules.",
     inputSchema: {
       prompt: z.string().describe("The complete task prompt for the worker agent."),
       level: z.preprocess(legacyLevel, z.enum(LEVELS))
-        .describe("Required difficulty name, a quoted JSON string: \"low\", \"middle\" or \"high\" ({\"level\": \"<name>\"}; a bare low, middle or high without quotes is invalid JSON and the call fails before reaching the server). low=GPT-6 Luna max (codex), middle=GPT-6.2 Sol medium (codex), high=GPT-6.2 Astra xhigh (codex). AA index v5: Luna max 28 / US$0.15, Sol 6.2 medium 53 / cost not published, Astra xhigh 62 / ~US$2.5 estimated. Low/middle cover most work. High is expensive and runs on codex; its reserve shares the Claude Code host subscription; reserve it for tasks cheaper levels cannot do."),
+        .describe(`Required difficulty name, a quoted JSON string: "low", "middle" or "high" ({"level": "<name>"}; a bare low, middle or high without quotes is invalid JSON and the call fails before reaching the server). ${tierLine()}. ${AA_LINE}. Low/middle cover most work. High is expensive and runs on codex; its reserve shares the Claude Code host subscription; use high after a cheaper level failed or for hard debugging, cross-file impact, or a costly review.`),
       engine: z
         .string()
         .optional()
-        .describe("Explicit engine override: 'codex', 'grok', 'claude', 'cursor', 'opencode', 'kimi' or 'muse'. It beats the level's primary engine. With 'opencode', model defaults to openrouter/inception/mercury-2 (override via POLYAGENT_OPENCODE_MODEL); explicit models must use provider/model format (e.g. 'google/gemini-3.8-flash'). If it differs from the level's primary engine, the tier model and effort are not inherited."),
-      agent: agentSchema.optional().describe(agentDescription),
-      deny: denySchema.optional().describe(denyDescription),
+        .describe("Override the level's engine (codex|grok|claude|cursor|opencode|kimi|muse); a different engine uses its own model and effort defaults."),
+      agent: agentSchema.optional().describe("Pass an agent name, inline { prompt }, or { skill: 'plugin:name' } with a read-only skill folder."),
+      deny: denySchema.optional().describe("Block matching commands (exit 126); guardrail, not a security boundary; requires bwrap."),
       timeout_ms: z
         .number()
         .int()
@@ -339,7 +339,7 @@ server.registerTool(
       engine: z
         .string()
         .optional()
-        .describe("Engine override for this call: 'codex', 'grok', 'claude', 'opencode', 'kimi', 'muse' or 'cursor'. Beats POLYAGENT_EXPLORE_ENGINE. When omitted, uses the FAST_CANDIDATES cascade, skipping unhealthy/quota-exhausted engines (codex POLYAGENT_EXPLORE_MODEL + POLYAGENT_EXPLORE_EFFORT, then Claude Haiku 5.5 medium, then OpenRouter mercury-2); explore is read-only: a non-codex engine needs the sandbox on."),
+        .describe("Override the engine (codex|grok|claude|cursor|opencode|kimi|muse); non-Codex needs the sandbox."),
       ...routing,
     },
   },
@@ -415,7 +415,7 @@ server.registerTool(
       engine: z
         .string()
         .optional()
-        .describe("Engine override for this call: 'codex', 'grok', 'claude', 'opencode', 'kimi', 'muse' or 'cursor'. Beats POLYAGENT_RUN_FILTERED_ENGINE. When omitted, uses the same FAST_CANDIDATES cascade (codex GPT-6 Luna medium, then Claude Haiku 5.5 medium, then OpenRouter mercury-2). run_filtered accepts any engine."),
+        .describe("Override the engine (codex|grok|claude|cursor|opencode|kimi|muse)."),
       want: z.string().optional().describe("What matters in the output, e.g. 'only failing tests'. Omit for meaningful-signal-only."),
       ...routing,
     },
@@ -454,7 +454,7 @@ server.registerTool(
       engine: z
         .string()
         .optional()
-        .describe("Engine override for this call: 'codex' or 'claude' (the engines with web search). Beats POLYAGENT_WEB_LOOKUP_ENGINE. When omitted, uses codex (POLYAGENT_EXPLORE_MODEL + POLYAGENT_EXPLORE_EFFORT) and falls back to Claude Haiku 5.5 medium when codex is unhealthy or quota-exhausted."),
+        .describe("Override the web-search engine with Codex or Claude."),
       ...routing,
     },
   },
@@ -482,7 +482,7 @@ server.registerTool(
     // Schemas deferidos perdem adoção, o mesmo problema que levou as core a alwaysLoad.
     _meta: alwaysLoadMeta(PROFILE, "fan_out"),
     description:
-      "Use for independent second opinions, comparing 2+ approaches/designs/options/alternatives, cross-checking a risky verdict before acting (mode:'consensus'), or broad research that splits into independent parts. Do not use for simple lookups, single-file edits, or tightly coupled sequential work: it runs several workers and costs several times a single delegate. Levels: low=GPT-6 Luna max (codex), middle=GPT-6.2 Sol medium (codex), high=GPT-6.2 Astra xhigh (codex); AA index v5: Luna max 28 / US$0.15, Sol 6.2 medium 53 / cost not published, Astra xhigh 62 / ~US$2.5 estimated. Start with low/middle, which cover most work; add high only after a cheaper consensus disagreed or for a costly verdict. High is expensive and runs on codex; its reserve shares the Claude Code host subscription. It returns a compact digest; mode:'race' returns the first success, while mode:'consensus' compares all outputs and returns agreement/disagreement plus worker session_ids for follow_up.",
+      "Use for independent second opinions, comparing 2+ approaches/designs/options/alternatives, cross-checking a risky verdict before acting (mode:'consensus'), or broad research that splits into independent parts. Do not use for simple lookups, single-file edits, or tightly coupled sequential work: it runs several workers and costs several times a single delegate. See delegate.level. Start with low/middle, which cover most work; add high only after a cheaper consensus disagreed or for a costly verdict. High is expensive. It returns a compact digest; mode:'race' returns the first success, while mode:'consensus' compares all outputs and returns agreement/disagreement plus worker session_ids for follow_up.",
     inputSchema: {
       prompt: z.string().describe("The task prompt sent identically to every worker."),
       levels: z
