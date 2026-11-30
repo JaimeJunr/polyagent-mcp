@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import type { Tool } from "@modelcontextprotocol/server";
 import { beforeAll, expect, it } from "vitest";
 import { sessionStartContext } from "../hooks/prefer-polyagent.mjs";
 import { AA_LINE, tierLine } from "../src/claudeMd.js";

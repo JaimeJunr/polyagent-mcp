@@ -65,11 +65,15 @@ describe("tool surface (US-003)", () => {
     expect(delegate).toContain("Pass an agent name, inline { prompt }, or { skill: 'plugin:name' } with a read-only skill folder.");
   });
 
-  it("sincroniza o bloco do CLAUDE.md no boot, antes de conectar, sem quebrar o startup", () => {
+  it("sincroniza o bloco do CLAUDE.md no boot, antes de servir, sem quebrar o startup", () => {
     const sync = indexSrc.indexOf('syncClaudeMd(CLAUDE_MD_PATH, "boot"');
     expect(sync).toBeGreaterThan(-1);
     expect(indexSrc.slice(sync - 200, sync)).toMatch(/if \(CLAUDE_MD_BOOT_SYNC\)/);
-    expect(sync).toBeLessThan(indexSrc.indexOf("await server.connect(transport)"));
+    const serve = indexSrc.indexOf("serveStdio(createPolyagentServer, {");
+    expect(serve).toBeGreaterThan(-1);
+    expect(sync).toBeLessThan(serve);
+    // Sem onerror o serveStdio descarta a falha da fábrica em silêncio.
+    expect(indexSrc.slice(serve, serve + 200)).toContain("onerror:");
     const pkg = JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf8"));
     expect(pkg.scripts["install-claude-md"]).toBe("node dist/installClaudeMd.js");
   });
@@ -83,8 +87,7 @@ describe("tool surface (US-003)", () => {
   });
 
   function registeredToolBlock(name: string): string {
-    const needle = `registerTool(\n  "${name}"`;
-    const start = indexSrc.indexOf(needle);
+    const start = indexSrc.search(new RegExp(`registerTool\\(\\s+"${name}"`));
     expect(start, name).toBeGreaterThan(-1);
     const from = start + "registerTool(".length;
     const next = indexSrc.indexOf("registerTool(", from);
@@ -177,7 +180,7 @@ describe("tool surface (US-003)", () => {
 
 describe("deny (delegate)", () => {
   function registeredToolBlock(name: string): string {
-    const start = indexSrc.indexOf(`registerTool(\n  "${name}"`);
+    const start = indexSrc.search(new RegExp(`registerTool\\(\\s+"${name}"`));
     expect(start, name).toBeGreaterThan(-1);
     const next = indexSrc.indexOf("registerTool(", start + "registerTool(".length);
     return next === -1 ? indexSrc.slice(start) : indexSrc.slice(start, next);

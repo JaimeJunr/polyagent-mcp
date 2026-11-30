@@ -107,7 +107,9 @@ describe("quotaCandidates — ignora engines unhealthy", () => {
 describe("handlers de leitura", () => {
   it("as três de leitura resolvem pela cascata e passam health ao runCursor", () => {
     for (const tool of READ_TOOLS) {
-      const block = indexSrc.match(new RegExp(`registerTool\\(\\s*"${tool}"[\\s\\S]*?\\n\\);\\n`))?.[0] ?? "";
+      const block = indexSrc.match(
+        new RegExp(`^([ \\t]*)server\\.registerTool\\(\\s*"${tool}"[\\s\\S]*?\\n\\1\\);\\n`, "m"),
+      )?.[0] ?? "";
       expect(block, tool).toMatch(new RegExp(`resolveReadTool\\(\\s*"${tool}"`));
       expect(block, tool).toMatch(/runCursor\(\{[^}]*\bhealth\b/);
     }

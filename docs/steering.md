@@ -7,7 +7,7 @@ routing block to `~/.claude/CLAUDE.md` between `<!-- polyagent-mcp:begin … -->
 `CLAUDE.md.polyagent.bak`. From then on the server refreshes the block on each start (only when the
 markers exist). Set `POLYAGENT_CLAUDE_MD=off` to stop that, or delete both markers.
 
-**Managed `polyagent` skill.** Run `npm run install-skill -- --dry-run` to preview, then
+**Managed `polyagent` skill.** Hosts with the MCP Skills extension (Claude Code 2.1.331+) get it from the server as `polyagent:polyagent`, with no install. For other hosts, run `npm run install-skill -- --dry-run` to preview, then
 `npm run install-skill` (or `npx -p polyagent-mcp polyagent-mcp-install-skill`). It writes
 `polyagent/SKILL.md` into `~/.claude/skills` (Claude Code) and `~/.agents/skills` (Codex, OpenCode and
 other AGENTS-aware clients); override the roots with `POLYAGENT_SKILL_ROOTS` (`:`-separated). The

@@ -2,11 +2,11 @@ import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { z } from "zod";
+import type { ZodObject } from "zod";
 import type { RunOpts } from "../src/cli.js";
 
 type Tool = {
-  schema: z.ZodRawShape;
+  schema: ZodObject;
   handler: (input: Record<string, unknown>) => Promise<unknown>;
 };
 
@@ -16,15 +16,20 @@ const { tools, runCursorMock } = vi.hoisted(() => ({
 }));
 
 // Captura os handlers registrados; transporte e workers não abrem processos nem stdio.
-vi.mock("@modelcontextprotocol/sdk/server/mcp.js", () => ({
+vi.mock("@modelcontextprotocol/server/ext/skills", () => ({
+  memorySkillFiles: () => ({}),
+  SkillCatalog: { load: async () => ({ attach() {} }) },
+}));
+vi.mock("@modelcontextprotocol/server", () => ({
   McpServer: class {
-    registerTool(name: string, config: { inputSchema: z.ZodRawShape }, handler: Tool["handler"]) {
+    registerTool(name: string, config: { inputSchema: ZodObject }, handler: Tool["handler"]) {
       tools.set(name, { schema: config.inputSchema, handler });
     }
-    async connect() {}
   },
 }));
-vi.mock("@modelcontextprotocol/sdk/server/stdio.js", () => ({ StdioServerTransport: class {} }));
+vi.mock("@modelcontextprotocol/server/stdio", () => ({
+  serveStdio: (factory: () => unknown) => { factory(); },
+}));
 vi.mock("../src/cli.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/cli.js")>(),
   runCursor: runCursorMock,
@@ -73,7 +78,7 @@ describe.each(["delegate"])("%s entrega skill ao worker", (toolName) => {
   async function invoke(agent?: unknown) {
     const tool = tools.get(toolName);
     expect(tool).toBeDefined();
-    const input = z.object(tool!.schema).parse({ prompt: "Check the code.", level: "low", cwd: project, agent });
+    const input = tool!.schema.parse({ prompt: "Check the code.", level: "low", cwd: project, agent });
     return tool!.handler(input);
   }
 

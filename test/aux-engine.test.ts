@@ -162,7 +162,7 @@ describe("superfície das tools auxiliares (US-004)", () => {
   it("as quatro auxiliares declaram engine no próprio inputSchema", () => {
     for (const tool of AUX) {
       const block = indexSrc.match(
-        new RegExp(`registerTool\\(\\s*"${tool}"[\\s\\S]*?\\n  \\},\\n`),
+        new RegExp(`^([ \\t]*)server\\.registerTool\\(\\s*"${tool}"[\\s\\S]*?\\n\\1  \\},\\n`, "m"),
       )?.[0] ?? "";
       expect(block, tool).toMatch(/engine: z\s*\n?\s*\.string\(\)|engine: z\.string\(\)/);
     }
