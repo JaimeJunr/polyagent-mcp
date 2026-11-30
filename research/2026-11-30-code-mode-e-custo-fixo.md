@@ -156,3 +156,27 @@ n=1 por prompt não mede a economia, só a ausência de queda.
 Achado lateral: com o hook em `nudge` a adoção é baixa nos dois lados (4/18). O último eval
 (2026-10-24, `edit-r1`) teve 12/18 com o hook em `redirect`. É efeito da troca de padrão de
 2026-11-16, não desta mudança.
+
+### Skill pelo MCP, implementada (2026-11-30, issue #119)
+
+O SDK 1.x não tem a extensão de Skills; o suporte oficial está no SDK v2 (`@modelcontextprotocol/server`
+2.4.0, publicado em 2026-11-22). O projeto migrou para ele (pacotes `server` e `client`, zod 4, Node 20+).
+O servidor carrega `renderPolyagentSkill()` num `SkillCatalog` em memória e o anexa antes do `connect`.
+No protocolo antigo (`2025-11-25`) o SDK serve a skill do mesmo jeito, só sem `ttlMs`/`cacheScope`.
+
+Medido: `npm run doctor` deu 10.668 caracteres (antes, 10.980). A queda de 312 vem do schema gerado
+pelo zod 4, não da skill; a skill não cria tool nem muda as instruções. `test/skills-mcp.test.ts` lista a
+skill pelo cliente oficial e confere o SKILL.md com digest verificado, igual ao do `install-skill`.
+
+Achado no teste ao vivo: subir pelo `StdioServerTransport` + `connect()` só serve o handshake de 2025, e o
+Claude Code só pede `skills/get` em conexão `2026-07-28` ou mais nova (lido no binário 2.1.332:
+"skills/get not sent: this connection is not known to use MCP protocol version 2026-07-28"). O servidor
+passou a subir por `serveStdio(createPolyagentServer)`, que escolhe a era pela abertura da conexão
+(`initialize` = 2025, `server/discover` = 2026). `test/skills-mcp.test.ts` pina o cliente em `2026-07-28`.
+
+Medido ao vivo (2026-11-30): a sessão do Claude Code Desktop (Claude Code embutido 2.1.330) listou
+`polyagent:polyagent`, com a nota "served by MCP server polyagent at skill://polyagent", e o corpo só
+entrou no contexto quando a skill foi chamada. Funcionou numa versão abaixo da 2.1.331 citada na
+documentação. A liberação também depende da flag `tengu_wiggly_crystal`, ligada nesta conta.
+Um host com a skill instalada em `~/.claude/skills` e servida pelo MCP vê duas (`polyagent` e
+`polyagent:polyagent`).

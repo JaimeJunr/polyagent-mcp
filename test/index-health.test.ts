@@ -8,15 +8,20 @@ const { registered, run } = vi.hoisted(() => ({
   registered: new Map<string, { config: any; handler: (args: any) => Promise<any> }>(),
   run: vi.fn(async (opts: RunOpts) => ({ text: "worker output", engine: opts.engine, sessionId: "worker-session" })),
 }));
-vi.mock("@modelcontextprotocol/sdk/server/mcp.js", () => ({
+vi.mock("@modelcontextprotocol/server/ext/skills", () => ({
+  memorySkillFiles: () => ({}),
+  SkillCatalog: { load: async () => ({ attach() {} }) },
+}));
+vi.mock("@modelcontextprotocol/server", () => ({
   McpServer: class {
     registerTool(name: string, config: any, handler: (args: any) => Promise<any>) {
       registered.set(name, { config, handler });
     }
-    async connect() {}
   },
 }));
-vi.mock("@modelcontextprotocol/sdk/server/stdio.js", () => ({ StdioServerTransport: class {} }));
+vi.mock("@modelcontextprotocol/server/stdio", () => ({
+  serveStdio: (factory: () => unknown) => { factory(); },
+}));
 vi.mock("../src/cli.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/cli.js")>(),
   runCursor: run, hasEngine: () => true, CURSOR_ENABLED: true, sandboxPreflight: () => {},
@@ -39,7 +44,7 @@ afterAll(() => { vi.unstubAllEnvs(); rmSync(dir, { recursive: true, force: true 
 describe("health visibility through registered tool handlers", () => {
   it("keeps eleven tools and exposes reset_health as an optional string array", () => {
     expect(registered.size).toBe(11);
-    const schema = tool("bridge_stats").config.inputSchema.reset_health;
+    const schema = tool("bridge_stats").config.inputSchema.shape.reset_health;
     expect(schema.parse(undefined)).toBeUndefined();
     expect(schema.parse(["codex"])).toEqual(["codex"]);
     expect(() => schema.parse("codex")).toThrow();

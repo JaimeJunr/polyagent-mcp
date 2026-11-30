@@ -25,8 +25,8 @@ antes do seu build: merge sem rebuild + restart = tool nova invisível.
 
 ```js
 // node --input-type=module -e '...' na raiz do repo
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 const c = new Client({ name: "t", version: "0" });
 await c.connect(new StdioClientTransport({ command: "node", args: ["dist/index.js"], env: { ...process.env } }));
 console.log((await c.listTools()).tools.map((t) => t.name));

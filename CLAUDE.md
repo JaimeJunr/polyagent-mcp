@@ -97,6 +97,13 @@ the **pure logic is testable without spawning a worker process**:
   `<!-- polyagent-mcp-managed: routing-skill v=… -->` marker: a same-name file without it is user-owned
   and never written. `npm run install-skill` (`src/installSkill.ts`, `--dry-run`) creates it; boot only
   refreshes marked copies, never creates, never throws. `POLYAGENT_SKILL=off` disables the boot refresh.
+  Since issue #119 `index.ts` also serves the same text through the MCP Skills extension
+  (`SkillCatalog` + `memorySkillFiles` from `@modelcontextprotocol/server/ext/skills`, SDK v2.4.0):
+  Claude Code 2.1.331+ lists it as `polyagent:polyagent` with no install, and only name + description
+  enter the context. `claude -p` does not load MCP skills. Claude Code sends `skills/get` only on a
+  2026-07-28 connection, so the server boots through `serveStdio(createPolyagentServer)` (era chosen per
+  connection), not `StdioServerTransport` + `connect()`, which only speaks 2025. Tests that fake `McpServer` must also
+  `vi.mock("@modelcontextprotocol/server/ext/skills")`, or `attach()` throws on the fake.
 - `doctor.ts` / `doctorCli.ts` — `npm run doctor` inicia o servidor de `dist/` com os syncs de CLAUDE.md e skill
   desligados. O custo fixo soma descrição e JSON do `inputSchema` das tools alwaysLoad, instruções do
   servidor e texto do `SessionStart` quando disponível e ativo. `savingsVerdict` avalia a saúde das engines
@@ -442,7 +449,7 @@ points, all in `cli.ts`:
   `python`, `git` in `test/deny-bwrap.test.ts`).
 - **Mandatory, with no graceful fallback.** `SANDBOX_ON` is true unless `POLYAGENT_SANDBOX` is
   `off`/`0`/`false`/`no`/empty. With the sandbox on and `bwrap` missing from PATH, `sandboxPreflight()`
-  (called in `index.ts` right before `server.connect`) throws naming the remedy (installing
+  (called in `index.ts` right before `serveStdio`) throws naming the remedy (installing
   bubblewrap), so the server never boots degraded; `runOnce` rejects with the same `BWRAP_MISSING`
   message if the binary disappears after the preflight. There is no stderr-warning path any more — a
   warning the MCP caller never saw was how a security guarantee got dropped silently.
@@ -708,7 +715,7 @@ when an agent runs here.
 
 - ESM + TypeScript, Node16 module resolution. `dist/` and `node_modules/` are gitignored;
   imports use `.js` extensions (Node16 requirement) even though sources are `.ts`. Note "Node16"
-  is the TS `moduleResolution`, not the runtime — `package.json` `engines` requires Node `>=18`.
+  is the TS `moduleResolution`, not the runtime — `package.json` `engines` requires Node `>=20` (SDK v2, since issue #119).
 - Comments are in Portuguese; code identifiers and prompt strings are in English. Match this.
 - Cross-cutting env vars are read once as module-level consts in `cli.ts`/`usage.ts` — add new
   config there, don't scatter `process.env` reads.

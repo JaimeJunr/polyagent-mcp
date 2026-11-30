@@ -1,14 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
-import { z, type ZodRawShape } from "zod";
+import type { ZodObject } from "zod";
 
-const captured = vi.hoisted(() => ({ tools: new Map<string, { inputSchema: ZodRawShape; description: string }>() }));
-vi.mock("@modelcontextprotocol/sdk/server/mcp.js", () => ({
+const captured = vi.hoisted(() => ({ tools: new Map<string, { inputSchema: ZodObject; description: string }>() }));
+vi.mock("@modelcontextprotocol/server/ext/skills", () => ({
+  memorySkillFiles: () => ({}),
+  SkillCatalog: { load: async () => ({ attach() {} }) },
+}));
+vi.mock("@modelcontextprotocol/server", () => ({
   McpServer: class {
-    registerTool(name: string, config: { inputSchema: ZodRawShape; description: string }) {
+    registerTool(name: string, config: { inputSchema: ZodObject; description: string }) {
       captured.tools.set(name, config);
     }
-    async connect() {}
   },
+}));
+vi.mock("@modelcontextprotocol/server/stdio", () => ({
+  serveStdio: (factory: () => unknown) => { factory(); },
 }));
 vi.mock("../src/cli.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/cli.js")>(),
@@ -24,7 +30,7 @@ await import("../src/index.js");
 function schema(name: string) {
   const tool = captured.tools.get(name);
   expect(tool, name).toBeDefined();
-  return z.object(tool!.inputSchema);
+  return tool!.inputSchema;
 }
 
 describe("delegate level schema", () => {
