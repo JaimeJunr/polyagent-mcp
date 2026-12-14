@@ -244,7 +244,7 @@ const EDIT_DELEGATE_TEXT =
   "polyagent available: if this edit is part of a self-contained task (a feature, a bugfix, a " +
   "mechanical change across files, or running/fixing a build), hand the WHOLE task to " +
   "delegate(prompt, level) — the worker has full read/edit/shell access in cwd and runs cheap " +
-  "(low = GPT-6 Luna max on codex; middle = GPT-6.2 Sol medium on codex; high = GPT-6.2 Astra xhigh on codex) — instead of implementing " +
+  "(low = GPT-6 Luna max on codex; middle = GPT-6.2 Sol medium on codex; high = GPT-6.3 Astra high on codex) — instead of implementing " +
   "it yourself on expensive orchestrator tokens. You stay the orchestrator and verify the result. " +
   "Keep editing inline only for a quick one-off you're already positioned for.";
 
@@ -322,8 +322,8 @@ const AGENT_PREF_BODY =
   'mcp__polyagent__bridge_stats,mcp__polyagent__decide") when needed. If you WILL edit a file, native Read is correct. This complements the context-mode ' +
   "routing above — both keep raw output out of your context; when both fit, either is fine. " +
   "delegate uses three named levels: low = GPT-6 Luna max on codex, middle = GPT-6.2 Sol medium on codex, " +
-  "high = GPT-6.2 Astra xhigh on codex. Low/middle cover most work; high is expensive and runs on codex; its reserve shares the Claude Code host subscription. " +
-  "AA index v5: Luna max 28 / US$0.15, Sol 6.2 medium 53 / cost not published, Astra xhigh 62 / ~US$2.5 estimated. " +
+  "high = GPT-6.3 Astra high on codex. Low/middle cover most work; high is expensive and runs on codex; its reserve shares the Claude Code host subscription. " +
+  "AA coding index (Codex): Luna max 26 / US$0.19, Sol 6.2 medium 45 / US$0.57, Astra 6.3 high 54 / US$2.15. " +
   "For a tiny or one-line fix do it yourself: delegating cost more in the size experiment.";
 
 // Reforço só para o subagente Explore: ele foi spawnado no modelo caro do orquestrador

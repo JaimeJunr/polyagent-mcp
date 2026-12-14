@@ -18,6 +18,7 @@ matriz `TIERS` em `src/cli.ts`). Não substitui benchmark público: junta o que 
 
 | Data | Estudo | Decidiu / cobre |
 |---|---|---|
+| 2026-12-14 | [GPT-6.3 Astra no nível high](2026-12-14-gpt-6-3-astra.md) | **Aplicado:** high → Astra 6.3 high (codex-cli 0.177.4 confirmado); índice de código 54 a US$ 2,15, degrau middle → high cai de 5,6× para 3,8× |
 | 2026-11-30 | [Code Mode da Cloudflare e o custo fixo](2026-11-30-code-mode-e-custo-fixo.md) | `search` + `execute` descartado (11 tools, não 2.500); bloco de níveis repetido 5×, schema pesa 2× a descrição; meta ≤ 12.000 caracteres com teste-catraca, sem tirar tool do carregamento |
 | 2026-11-21 | [Calibração do proxy de custo contra a cota real](2026-11-21-calibracao-cota.md) | **Medido:** Codex 5,46 M tokens-equivalentes por 1% semanal (erro 1,5%); Claude conta Team, janela de 5 h: Sonnet 0,574 %/US$ na tarefa média, 0,761 na saída longa, Opus 0,411 (erro 1%); saída pesa 1,8× o cache por dólar; conta Max do app só passiva (~0,67 %/US$) |
 | 2026-11-15 | [Base externa de custo e cota (Anthropic + terceiros)](2026-11-15-base-externa-custo-cota.md) | Páginas oficiais de custo/subagentes lidas: sem custo por subagente publicado; único multiplicador oficial é agent teams ~7x (não subagente comum); overheads publicados (15k tokens de descrições, MEMORY.md 200 linhas/25KB, 32 skills, autoCompact 100k-1M); confirma que delegar só compensa em tarefa grande/autocontida |

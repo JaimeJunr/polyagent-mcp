@@ -46,7 +46,7 @@ export const nodeClaudeMdFs: ClaudeMdFs = {
 
 // Frase AA das superfícies TS (delegate.level, bloco do CLAUDE.md, skill). O hook .mjs e
 // jevDecisions.ts repetem o texto; test/tools.test.ts confere o hook.
-export const AA_LINE = "AA index v5: Luna max 28 / US$0.15, Sol 6.2 medium 53 / cost not published, Astra xhigh 62 / ~US$2.5 estimated";
+export const AA_LINE = "AA coding index (Codex): Luna max 26 / US$0.19, Sol 6.2 medium 45 / US$0.57, Astra 6.3 high 54 / US$2.15";
 
 export function tierEntry(level: Level): string {
   const { primary } = TIERS[level];

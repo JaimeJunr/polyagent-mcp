@@ -26,6 +26,9 @@ export const AA_COST_PER_TASK: Record<string, number> = {
   // ESTIMATIVAS lidas no gráfico AA (±10%), não publicadas; mesmo estudo de 2026-11-17.
   "codex|gpt-6.2-astra|xhigh": 2.5,
   "codex|gpt-6.2-astra|high": 2.1,
+  // Índice geral da AA: research/2026-12-14-gpt-6-3-astra.md. Custo publicado só no max.
+  // Os demais esforços ficam ausentes de propósito.
+  "codex|gpt-6.3-astra|max": 6.13,
   "codex|gpt-6-astra|low": 0.82,
   "codex|gpt-6-astra|medium": 1.54,
   "codex|gpt-6-astra|high": 1.73,

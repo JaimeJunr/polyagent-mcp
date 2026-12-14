@@ -57,5 +57,5 @@ it("publica o bloco AA uma vez no custo fixo, em delegate.level", () => {
   expect(levelSchema?.description).toContain('{"level": "<name>"}');
   for (const level of LEVELS) expect(levelSchema?.description).toContain(`"${level}"`);
   const surface = [instructions, hook, ...alwaysLoad.flatMap((tool) => [tool.description, JSON.stringify(tool.inputSchema)])];
-  expect(surface.join("\n").match(/AA index/g)).toHaveLength(1);
+  expect(surface.join("\n").match(/AA coding index/g)).toHaveLength(1);
 });

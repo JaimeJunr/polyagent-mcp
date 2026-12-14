@@ -161,15 +161,16 @@ describe("tool surface (US-003)", () => {
   it("README descreve a escada AA atual", () => {
     expect(readme.replace(/\s+/g, " ")).toContain(AA_LINE);
     expect(readme).toContain("middle=GPT-6.2 Sol medium (codex)");
+    expect(readme.match(/high=GPT-6\.3 Astra high \(codex\)/g)).toHaveLength(2);
   });
 
   // As superfícies que publicam a escada mantêm a mesma evidência.
   it.each([
     "src/claudeMd.ts", "hooks/prefer-polyagent.mjs",
     "docs/steering.md", "CLAUDE.md",
-  ])("%s preserves the shared AA v5 statement", (file) => {
+  ])("%s preserves the shared AA coding index statement", (file) => {
     const text = readFileSync(path.join(repoRoot, file), "utf8");
-    expect(text).toContain("AA index v5: Luna max 28 / US$0.15, Sol 6.2 medium 53 / cost not published, Astra xhigh 62 / ~US$2.5 estimated");
+    expect(text).toContain("AA coding index (Codex): Luna max 26 / US$0.19, Sol 6.2 medium 45 / US$0.57, Astra 6.3 high 54 / US$2.15");
     expect(text).not.toContain("$0.07 → $0.21 (~3×) → $1.82 (~8.7×)");
   });
 

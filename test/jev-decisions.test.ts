@@ -190,7 +190,7 @@ describe("delegate Jev shadow", () => {
     expect(request.questions.level).toMatchObject({ type: "choice" });
     expect(Object.keys(request.questions.level.criteria ?? {})).toEqual(["low", "middle", "high"]);
     expect(request.questions.level.criteria?.middle).toContain("GPT-6.2 Sol medium");
-    expect(request.questions.level.criteria?.high).toContain("GPT-6.2 Astra xhigh");
+    expect(request.questions.level.criteria?.high).toContain("expensive GPT-6.3 Astra high (codex), AA coding index 54 / US$2.15");
     expect((request.state as string).length).toBeLessThanOrEqual(12_000);
   });
 

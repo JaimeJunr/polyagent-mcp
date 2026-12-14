@@ -19,7 +19,7 @@ describe("regressão: latência sozinha nunca derruba uma engine abaixo do thres
       { ts: NOW - 1000, tool: "delegate", outChars: 0, engine: "claude", outcome: "quota", durationMs: 1000 },
     ];
     const health = computeEngineHealth(records, NOW, WINDOW, TIMEOUT);
-    expect(resolveTier("high", all, false, health)).toEqual({ engine: "codex", model: "gpt-6.2-astra", effort: "xhigh" });
+    expect(resolveTier("high", all, false, health)).toEqual({ engine: "codex", model: "gpt-6.3-astra", effort: "high" });
     expect(resolveTier("high", all, false, { codex: 0, claude: 1 })).toEqual({
       engine: "claude", model: "claude-opus-5-5", effort: "high", skipped: [{ engine: "codex", cause: "failures" }],
     });

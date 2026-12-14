@@ -184,7 +184,7 @@ own tokens on self-contained tasks. State this in `CLAUDE.md` so the agent route
 ```
 You are the ORCHESTRATOR. delegate(prompt, level) is the DEFAULT for BOTH execution AND judgment.
 `level` is required: low=GPT-6 Luna max (codex), middle=GPT-6.2 Sol medium (codex),
-high=GPT-6.2 Astra xhigh (codex). Numeric levels are rejected. Low/middle cover most work;
+high=GPT-6.3 Astra high (codex). Numeric levels are rejected. Low/middle cover most work;
 high is expensive and runs on codex; its reserve shares the Claude Code host subscription, so reserve it for tasks cheaper
 levels cannot do. Codex holds all three primaries: exhausted Codex quota sends every level to its Claude reserve.
 Exhausted Claude quota affects those reserves and the Claude Code host together. The worker has full read/edit/shell access
@@ -194,6 +194,7 @@ already positioned for. Use delegate(prompt, level) for self-contained work. Pas
 needs a specialized persona.
 ```
 
-AA index v5: Luna max 28 / US$0.15, Sol 6.2 medium 53 / cost not published, Astra xhigh 62 / ~US$2.5 estimated.
-See the [GPT-6.2 decision and evidence](../research/2026-11-17-gpt-6-2-sol-astra.md).
+AA coding index (Codex): Luna max 26 / US$0.19, Sol 6.2 medium 45 / US$0.57, Astra 6.3 high 54 / US$2.15.
+See the [GPT-6.2 decision and evidence](../research/2026-11-17-gpt-6-2-sol-astra.md) and
+the [GPT-6.3 Astra high decision](../research/2026-12-14-gpt-6-3-astra.md).
 

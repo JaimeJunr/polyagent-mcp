@@ -184,17 +184,20 @@ reload refreshes it, so rejecting numbers left those sessions with no `delegate`
 `notifications/tools/list_changed` would not help them: the stale schema lives in the transcript,
 and a fresh connection already lists tools on initialize.
 All three primaries use the codex subscription: low=GPT-6 Luna max (codex),
-middle=GPT-6.2 Sol medium (codex), high=GPT-6.2 Astra xhigh (codex).
-AA index v5: Luna max 28 / US$0.15, Sol 6.2 medium 53 / cost not published, Astra xhigh 62 / ~US$2.5 estimated.
+middle=GPT-6.2 Sol medium (codex), high=GPT-6.3 Astra high (codex).
+AA coding index (Codex): Luna max 26 / US$0.19, Sol 6.2 medium 45 / US$0.57, Astra 6.3 high 54 / US$2.15.
 Reserves (owner decisions 2026-10-25 and 2026-11-17):
 low → claude `claude-haiku-5-5` xhigh; middle → claude `claude-haiku-5-5` max;
 high → claude `claude-opus-5-5` high. Each reserve uses the other subscription.
-Decision and evidence: `research/2026-11-17-gpt-6-2-sol-astra.md`.
+Decision and evidence: `research/2026-11-17-gpt-6-2-sol-astra.md` and
+`research/2026-12-14-gpt-6-3-astra.md`.
 Three names simplify the host's choice; explicit model/effort overrides and historical costs remain.
 
 Ids confirmed in real execution: `gpt-6-luna` on 2026-09-23; `gpt-6.2-sol` and
 `gpt-6.2-astra` on 2026-11-17 with codex-cli 0.169.0 at low, medium and max effort.
 Xhigh was not run individually; `models_cache.json` lists low..ultra for both.
+`gpt-6.3-astra` was confirmed on 2026-12-14 with codex-cli 0.177.4 at low and high.
+Codex-cli 0.169.0 does not list it.
 `claude-opus-5-5` with high effort was confirmed on 2026-09-26 (`modelUsage`).
 The alias `opus` still resolves to the old `claude-opus-5` — use the full id.
 **Custo:** high é caro e usa Codex; a reserva Claude compartilha a assinatura do host Claude Code.

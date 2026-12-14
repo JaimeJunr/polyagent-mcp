@@ -31,7 +31,7 @@ describe("renderPolyagentSkill", () => {
 
   it("carries the tier table and the usage rules the always-loaded block has no room for", () => {
     expect(SKILL).toContain("middle=codex gpt-6.2-sol medium");
-    expect(SKILL).toContain("high=codex gpt-6.2-astra xhigh");
+    expect(SKILL).toContain("high=codex gpt-6.3-astra high");
     expect(SKILL).toMatch(/deny/);
     expect(SKILL).toMatch(/mode: ?"ask"/);
     expect(SKILL).toMatch(/rate\(/);

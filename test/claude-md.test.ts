@@ -31,8 +31,8 @@ describe("renderPolyagentBlock", () => {
   it("lists every delegate level from the tier table and steers fan_out with concrete triggers", () => {
     for (const level of ["low=", "middle=", "high="]) expect(BLOCK).toContain(level);
     expect(BLOCK).toContain("middle=codex gpt-6.2-sol medium");
-    expect(BLOCK).toContain("high=codex gpt-6.2-astra xhigh");
-    expect(BLOCK).toContain("gpt-6.2-astra");
+    expect(BLOCK).toContain("high=codex gpt-6.3-astra high");
+    expect(BLOCK).toContain("gpt-6.3-astra");
     expect(BLOCK).toMatch(/fan_out/);
     expect(BLOCK).toMatch(/mode: ?"consensus"/);
     expect(BLOCK).toMatch(/2\+ (designs|approaches)/);

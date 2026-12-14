@@ -559,7 +559,7 @@ describe("hook named delegate levels", () => {
     const text = subagentStartContext("Explore");
     expect(text).toMatch(/low.*GPT-6 Luna max/);
     expect(text).toMatch(/middle.*GPT-6.2 Sol medium/);
-    expect(text).toMatch(/high.*GPT-6\.2 Astra/);
+    expect(text).toContain("high = GPT-6.3 Astra high on codex");
     expect(text).not.toMatch(/level[s]? [1-5]|medium\/xhigh|Opus 5\.5 max/);
   });
 });
