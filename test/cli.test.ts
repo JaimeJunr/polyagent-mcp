@@ -931,7 +931,7 @@ describe("resolveTier", () => {
     expect(resolveTier("low", all)).toEqual({ engine: "codex", model: "gpt-6-luna", effort: "max" });
     expect(resolveTier("middle", all)).toEqual({ engine: "codex", model: "gpt-6.2-sol", effort: "medium" });
     // Todos os titulares usam Codex; Claude fica como reserva em outra assinatura.
-    expect(resolveTier("high", all)).toEqual({ engine: "codex", model: "gpt-6.2-astra", effort: "xhigh" });
+    expect(resolveTier("high", all)).toEqual({ engine: "codex", model: "gpt-6.3-astra", effort: "high" });
   });
 
   it("uses a distinct model and effort pair per named level", () => {

@@ -2126,14 +2126,14 @@ export function legacyLevel(value: unknown): unknown {
 }
 
 /**
- * Matriz do `delegate`: decisão do dono em research/2026-11-17-gpt-6-2-sol-astra.md.
- * AA v5: Luna max 28/US$0,15; Sol 6.2 medium 53/custo não publicado;
- * Astra xhigh 62/~US$2,5 (estimativa do gráfico). Sem custo do middle, não há razão de custos calculável.
+ * Matriz do `delegate`: decisão do dono em research/2026-12-14-gpt-6-3-astra.md.
+ * Índice de código da AA (Codex): Luna max 26/US$0,19; Sol 6.2 medium 45/US$0,57;
+ * Astra 6.3 high 54/US$2,15 por tarefa (3,8× o custo do middle).
  * Codex concentra os três titulares: cota esgotada afeta todos os níveis e aciona reservas Claude.
  * Low/middle cobrem a maior parte do trabalho; high é caro e fica para escalada justificada.
- * Ids confirmados: Luna em 2026-09-23; Sol 6.2 e Astra 6.2 em 2026-11-17,
- * codex-cli 0.169.0, efforts low/medium/max. Xhigh não foi executado individualmente;
- * models_cache.json lista low..ultra para ambos. Opus 5.5 high confirmado em 2026-09-26.
+ * Ids confirmados: Luna em 2026-09-23; Sol 6.2 em 2026-11-17 com codex-cli 0.169.0
+ * (low, medium, max); Astra 6.3 em 2026-12-14 com codex-cli 0.177.4 (low, high).
+ * Opus 5.5 high confirmado em 2026-09-26.
  * Cursor permanece legado e opt-in: conservam-se os ids dos três tiers retidos, sem refresh.
  */
 export const TIERS: Record<Level, TierEntry> = {
@@ -2149,7 +2149,7 @@ export const TIERS: Record<Level, TierEntry> = {
     cursorModel: "gpt-5.6-sol-xhigh-fast",
   },
   high: {
-    primary: { engine: "codex", model: "gpt-6.2-astra", effort: "xhigh" },
+    primary: { engine: "codex", model: "gpt-6.3-astra", effort: "high" },
     reserve: { engine: "claude", model: "claude-opus-5-5", effort: "high" },
     cursorModel: "gpt-6-astra-max-fast",
   },
