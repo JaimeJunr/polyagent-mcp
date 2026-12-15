@@ -1,9 +1,9 @@
 ---
-name: ship
-description: Use when a polyagent-mcp change is ready to commit, open a PR, merge, or "go live" — including "abre o PR", "mergeia", "commita", or when a newly added/changed MCP tool does not show up (or still behaves the old way) in the host session after merging.
+name: pr
+description: Use when a polyagent-mcp change is ready to commit, open a PR, merge, or "go live" — including "abre o PR", "mergeia", "commita", "/pr" (formerly `ship`; Claude Code's built-in /ship hid this skill), or when a newly added/changed MCP tool does not show up (or still behaves the old way) in the host session after merging.
 ---
 
-# ship — do diff até a tool nova aparecer no host
+# pr — do diff até a tool nova aparecer no host
 
 A entrega só termina quando o **processo MCP que o host roda** tem o código novo. O host executa
 `dist/index.js` (registrado em `~/.claude.json`, servidor `polyagent`), e esse processo foi iniciado
