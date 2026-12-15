@@ -83,15 +83,37 @@ export interface DoctorReport {
   fixedCostError?: string;
 }
 
-/** Aproximação de 4 caracteres por token: é estimativa, nunca contagem do tokenizer. */
+/**
+ * Calibração contra o `claude -p` real (research/2026-12-14-custo-fixo-sem-delegar.md): perfil full
+ * (10.047 caracteres) somou 4.156 tokens por requisição, minimal (6.817) 2.881. O ajuste de dois pontos
+ * dá ~2,5 caracteres por token (schemas JSON tokenizam mais denso que prosa; a razão antiga, 4, dava
+ * ~1,65× menos) e ~190 tokens que não crescem com a superfície (busca de tools e lista das adiadas do
+ * Claude Code, que o doctor não enxerga). Medido com Sonnet 5.5; outra família pode contar diferente.
+ */
+export const CHARS_PER_TOKEN = 2.5;
+export const DEFERRED_TOOLS_OVERHEAD_TOKENS = 190;
+/** Mediana de tokens de contexto por requisição nas sessões do dono, 2026-12-08..15 (mesmo estudo). */
+export const TYPICAL_REQUEST_TOKENS = 267_475;
+
+/** Estimativa por caracteres, nunca contagem do tokenizer. */
 export function estimateTokens(chars: number): number {
-  return Math.ceil(chars / 4);
+  return Math.ceil(chars / CHARS_PER_TOKEN);
+}
+
+/** Tokens que a superfície inteira acrescenta a cada requisição, com a parte fixa do host. */
+export function estimateSurfaceTokens(chars: number): number {
+  return estimateTokens(chars) + DEFERRED_TOOLS_OVERHEAD_TOKENS;
+}
+
+function typicalShare(tokens: number): string {
+  return `${((tokens / TYPICAL_REQUEST_TOKENS) * 100).toFixed(1).replace(".", ",")}%`;
 }
 
 /**
  * Os três níveis têm Codex como titular e a reserva é o Claude (a mesma assinatura do host).
- * Sem Codex saudável, delegar por nível não poupa cota. Números: research/2026-11-15-limiar-tamanho.md,
- * medidos em custo de API do host; a economia de cota da assinatura NÃO está demonstrada.
+ * Sem Codex saudável, delegar por nível não poupa cota. Números: research/2026-11-15-limiar-tamanho.md
+ * (adendo com o worker middle), medidos em custo de API do host; a economia de cota da assinatura NÃO
+ * está demonstrada. O lote passou 3 de 6 com Luna e com Sol (issue #109): não afirmar economia nele.
  */
 export function savingsVerdict(installed: Engine[], unhealthy: Engine[]): SavingsVerdict {
   const usable = installed.filter((e) => !unhealthy.includes(e));
@@ -105,8 +127,9 @@ export function savingsVerdict(installed: Engine[], unhealthy: Engine[]): Saving
   if (usable.includes("codex")) {
     return {
       verdict: "saves",
-      headline: "Com este setup o polyagent poupa custo do host em tarefa média ou maior "
-        + "(medido: -27% a -31%; lote -40% a -45%). Em tarefa minúscula custa mais (+67%). "
+      headline: "Com este setup, delegar tarefa média no nível middle poupou custo do host "
+        + "(medido com o GPT-6.1 Sol: -31%, 6 de 6 entregas certas). Em lote só 3 de 6 delegações passaram: por entrega certa "
+        + "a economia não está demonstrada. Em tarefa minúscula custa mais (+67%). "
         + "A economia de cota da assinatura não está demonstrada.",
       reasons: ["O codex é o titular dos três níveis e é uma assinatura diferente da do host."],
     };
@@ -142,8 +165,11 @@ export function savingsVerdict(installed: Engine[], unhealthy: Engine[]): Saving
 function fixedCostLines(fixed: FixedCost | null, error?: string): string[] {
   if (!fixed) return [`Custo fixo: não medido (${error ?? "servidor não subiu"}).`];
   const total = fixedCostTotal({ ...fixed, hookChars: fixed.hookDisabled ? 0 : fixed.hookChars });
+  const tokens = estimateSurfaceTokens(total);
   return [
-    `Custo fixo por sessão (estimativa, 4 caracteres por token): ${total} caracteres, cerca de ${estimateTokens(total)} tokens.`,
+    `Custo fixo em cada requisição (estimativa: ${CHARS_PER_TOKEN.toString().replace(".", ",")} caracteres por token `
+      + `+ ${DEFERRED_TOOLS_OVERHEAD_TOKENS} do Claude Code): ${total} caracteres, cerca de ${tokens} tokens, `
+      + `${typicalShare(tokens)} de uma requisição de ${TYPICAL_REQUEST_TOKENS} tokens (mediana das sessões do mantenedor, 2026-12).`,
     `  descrições + schemas das tools sempre carregadas: ${fixed.alwaysLoadChars}`,
     ...(fixed.alwaysLoadBreakdown ?? []).map(({ name, descriptionChars, schemaChars }) =>
       `    ${name}: ${descriptionChars} descrição + ${schemaChars} schema`),

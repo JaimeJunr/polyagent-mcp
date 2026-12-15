@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { engineHealthy } from "../src/cli.js";
-import { estimateTokens, fixedCostTotal, HOST_SERVER_ALIAS, hookDisabled, measureToolCost, renderDoctor, savingsVerdict, skillListingChars } from "../src/doctor.js";
+import { estimateSurfaceTokens, estimateTokens, fixedCostTotal, HOST_SERVER_ALIAS, hookDisabled, measureToolCost, renderDoctor, savingsVerdict, skillListingChars } from "../src/doctor.js";
 
 describe("savingsVerdict", () => {
   it("diz que poupa custo do host quando o codex está saudável", () => {
     const v = savingsVerdict(["codex", "claude"], []);
     expect(v.verdict).toBe("saves");
-    expect(v.headline).toContain("média ou maior");
+    expect(v.headline).toContain("tarefa média");
     expect(v.headline).toContain("não está demonstrada");
+  });
+
+  it("não afirma economia no lote: só 3 de 6 delegações passaram (issue #109)", () => {
+    const v = savingsVerdict(["codex", "claude"], []);
+    expect(v.headline).not.toMatch(/lote -40% a -45%/);
+    expect(v.headline).toContain("3 de 6");
+    expect(v.headline).toContain("+67%");
   });
 
   it("diz com todas as letras que não poupa cota quando só há claude", () => {
@@ -49,9 +56,15 @@ describe("savingsVerdict", () => {
 });
 
 describe("estimateTokens e renderDoctor", () => {
-  it("estima tokens por 4 caracteres, arredondando para cima", () => {
-    expect(estimateTokens(13907)).toBe(3477);
+  it("estima tokens por 2,5 caracteres, arredondando para cima", () => {
+    expect(estimateTokens(10047)).toBe(4019);
     expect(estimateTokens(0)).toBe(0);
+  });
+
+  it("bate com a medição real do claude -p em 2026-12-14 (full +4.156, minimal +2.881)", () => {
+    // research/2026-12-14-custo-fixo-sem-delegar.md: 10.047 e 6.817 caracteres medidos pelo doctor.
+    expect(Math.abs(estimateSurfaceTokens(10047) - 4156) / 4156).toBeLessThan(0.03);
+    expect(Math.abs(estimateSurfaceTokens(6817) - 2881) / 2881).toBeLessThan(0.03);
   });
 
   it("marca o custo fixo como estimativa e mostra o veredito", () => {
@@ -63,6 +76,11 @@ describe("estimateTokens e renderDoctor", () => {
     expect(text).toContain("estimativa");
     expect(text).toContain("codex");
     expect(text).toContain("19300");
+    // 19300 / 2,5 = 7720, mais 190 do Claude Code para as tools adiadas.
+    expect(text).toContain("cerca de 7910 tokens");
+    expect(text).toContain("em cada requisição");
+    // 7910 / 267.475 tokens por requisição (mediana medida) = 3,0%.
+    expect(text).toContain("3,0%");
   });
 
   it("mede e detalha só a descrição e o JSON do inputSchema de cada tool", () => {
@@ -142,6 +160,7 @@ describe("perfil no doctor", () => {
     expect(text).toContain("Perfil: full");
     expect(text).toContain("POLYAGENT_PROFILE=minimal");
     expect(text).toContain("4519");
+    expect(text).toContain("cerca de 1808 tokens");
   });
 
   it("no perfil minimal não oferece trocar para minimal", () => {
