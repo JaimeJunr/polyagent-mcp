@@ -132,7 +132,10 @@ tier path; it is available as a fallback only when `POLYAGENT_ENABLE_CURSOR=1`
   procs). `parseCliJson` is tolerant of cursor AND grok single-object shapes; codex uses the JSONL parser.
   **Armadilha de versão:** um id novo de modelo pode falhar com `failed to refresh available models`
   quando o codex-cli instalado é antigo. Em 2026-09-30, `gpt-6.1-sol` falhou na versão 0.155.1
-  e funcionou na 0.159.2; atualizar com `npm i -g @openai/codex`.
+  e funcionou na 0.159.2. Atualizar com `codex update`: na máquina do dono o codex é a instalação
+  standalone (`~/.local/bin/codex` → `~/.codex/packages/standalone/current/bin/codex`), e
+  `npm i -g @openai/codex` falha com `EEXIST` nesse link. O `codex update` guarda a versão anterior em
+  `~/.codex/packages/standalone/releases/` (2026-12-14: 0.169.0 → 0.177.4, issue #125).
   Session id: codex emits it as **`thread_id`** in the `thread.started` event (NOT `session_id`) —
   `parseCodexJsonl` reads `thread_id` (with `session_id` as fallback), else `follow_up` on a Codex
   delegate loses the session. Resume is a **subcommand**, not a flag: `buildCodexArgs` emits
