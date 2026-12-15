@@ -2,57 +2,78 @@
 // research/2026-12-14-custo-fixo-sem-delegar.md). Só leitura; nada sai da máquina.
 // Uso:
 //   node bench/contexto-por-requisicao.mjs --desde 2026-12-08T02:15Z --ate 2026-12-15T02:15Z [--dir ~/.claude/projects]
-// Conta as respostas do assistente com `timestamp` na janela, nos transcripts de nível superior de
-// cada projeto (subagentes ficam de fora), deduplicadas por (id da mensagem, requestId) entre todos
-// os arquivos: sessão retomada ou bifurcada copia o histórico e contaria a mesma resposta duas vezes.
-// Tamanho = input_tokens + cache_creation_input_tokens + cache_read_input_tokens.
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+// Conta as respostas do assistente com `timestamp` na janela [desde, ate), nos transcripts de nível
+// superior de cada projeto (subagentes ficam de fora), deduplicadas por (id da mensagem, requestId)
+// entre todos os arquivos: sessão retomada ou bifurcada copia o histórico e contaria a mesma resposta
+// duas vezes. Tamanho = input_tokens + cache_creation_input_tokens + cache_read_input_tokens.
+import { createReadStream, readdirSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { pathToFileURL } from 'node:url';
 
-function arg(name, fallback) {
-  const i = process.argv.indexOf(name);
-  return i >= 0 ? process.argv[i + 1] : fallback;
+export function parseWindow(argv, now = Date.now()) {
+  const value = name => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
+  const rawSince = value('--desde');
+  const rawUntil = value('--ate');
+  const since = Date.parse(rawSince ?? '');
+  const until = rawUntil === undefined ? now : Date.parse(rawUntil);
+  if (Number.isNaN(since) || Number.isNaN(until) || since >= until) {
+    throw new Error(`invalid window: received --desde ${rawSince} --ate ${rawUntil ?? 'now'}, expected ISO dates with desde < ate`);
+  }
+  return { since, until, dir: value('--dir') ?? join(homedir(), '.claude/projects') };
 }
 
-function topLevelTranscripts(dir, sinceMs) {
+export function topLevelTranscripts(dir, sinceMs) {
   const files = [];
   for (const project of readdirSync(dir, { withFileTypes: true })) {
     if (!project.isDirectory()) continue;
     for (const f of readdirSync(join(dir, project.name), { withFileTypes: true })) {
       const path = join(dir, project.name, f.name);
       // Arquivo modificado antes do início da janela não tem mensagem dentro dela.
-      if (f.isFile() && f.name.endsWith(".jsonl") && statSync(path).mtimeMs >= sinceMs) files.push(path);
+      if (f.isFile() && f.name.endsWith('.jsonl') && statSync(path).mtimeMs >= sinceMs) files.push(path);
     }
   }
   return files;
 }
 
-function requestSizes(files, sinceMs, untilMs) {
+function sizeInWindow(line, sinceMs, untilMs) {
+  let entry;
+  try { entry = JSON.parse(line); } catch { return undefined; }
+  const usage = entry?.type === 'assistant' ? entry.message?.usage : undefined;
+  const at = Date.parse(entry?.timestamp ?? '');
+  if (!usage || Number.isNaN(at) || at < sinceMs || at >= untilMs) return undefined;
+  const size = (usage.input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0);
+  // Sem os dois ids não há como reconhecer cópia: conta a resposta em vez de fundi-la com outras.
+  const key = entry.message?.id && entry.requestId ? `${entry.message.id}|${entry.requestId}` : undefined;
+  return size > 0 ? { size, key } : undefined;
+}
+
+// Lê linha a linha: transcript inteiro numa string estoura o limite de ~512 MB do V8 e pesa na RAM.
+export async function requestSizes(files, sinceMs, untilMs) {
   const seen = new Set();
   const sizes = [];
   for (const file of files) {
-    for (const line of readFileSync(file, "utf8").split("\n")) {
-      let d;
-      try { d = JSON.parse(line); } catch { continue; }
-      const u = d?.type === "assistant" ? d.message?.usage : undefined;
-      const t = Date.parse(d?.timestamp ?? "");
-      if (!u || Number.isNaN(t) || t < sinceMs || t >= untilMs) continue;
-      const key = `${d.message?.id}|${d.requestId}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const size = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
-      if (size > 0) sizes.push(size);
+    const lines = createInterface({ input: createReadStream(file, 'utf8'), crlfDelay: Infinity });
+    for await (const line of lines) {
+      const hit = sizeInWindow(line, sinceMs, untilMs);
+      if (!hit || (hit.key && seen.has(hit.key))) continue;
+      if (hit.key) seen.add(hit.key);
+      sizes.push(hit.size);
     }
   }
   return sizes.sort((a, b) => a - b);
 }
 
-const since = Date.parse(arg("--desde", ""));
-const until = Date.parse(arg("--ate", new Date().toISOString()));
-if (Number.isNaN(since) || Number.isNaN(until)) {
-  throw new Error(`invalid window: received --desde ${arg("--desde")} --ate ${arg("--ate")}, expected ISO dates`);
+export function formatReport(sizes, { since, until }) {
+  const window = `${new Date(since).toISOString()} .. ${new Date(until).toISOString()}`;
+  if (sizes.length === 0) throw new Error(`nenhuma requisição na janela ${window}`);
+  const rows = [10, 25, 50, 75, 90].map(q => `p${q} ${sizes[Math.floor((sizes.length * q) / 100)]}`);
+  return [`janela: ${window}`, `requisições: ${sizes.length}`, ...rows].join('\n');
 }
-const sizes = requestSizes(topLevelTranscripts(arg("--dir", join(homedir(), ".claude/projects")), since), since, until);
-console.log(`requisições: ${sizes.length}`);
-for (const q of [10, 25, 50, 75, 90]) console.log(`p${q} ${sizes[Math.floor((sizes.length * q) / 100)]}`);
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const window = parseWindow(process.argv.slice(2));
+  const sizes = await requestSizes(topLevelTranscripts(window.dir, window.since), window.since, window.until);
+  console.log(formatReport(sizes, window));
+}
