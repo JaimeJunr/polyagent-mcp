@@ -18,6 +18,7 @@ matriz `TIERS` em `src/cli.ts`). Não substitui benchmark público: junta o que 
 
 | Data | Estudo | Decidiu / cobre |
 |---|---|---|
+| 2026-12-14 | [Os +30% de ter o polyagent instalado sem delegar](2026-12-14-custo-fixo-sem-delegar.md) | **Medido:** os +30,1% do piloto não vieram de chamar o polyagent (0 chamadas); ~62% é a superfície relida a cada requisição, 28% escrita de cache sem causa demonstrada; superfície caiu de ~8,4 mil para 4.156 tokens por requisição (`minimal` 2.881); nas sessões reais (mediana 267 mil tokens/requisição) pesa ~1,6%; `doctor` subestima tokens ~1,65× (~2,5 caracteres/token + ~190 fixos, não 4); sem novos cortes |
 | 2026-12-14 | [Custo fixo conta a listagem da skill](2026-12-14-custo-fixo-listagem-skill.md) | Medição em processo; listagem da skill servida pelo MCP (517 caracteres, com o prefixo `polyagent:`) entra no total, 10.661 → 11.178; teto rebaseado de 11.000 para 11.600 sem aumento de custo real |
 | 2026-12-14 | [GPT-6.3 Astra no nível high](2026-12-14-gpt-6-3-astra.md) | **Aplicado:** high → Astra 6.3 high (codex-cli 0.177.4 confirmado); índice de código 54 a US$ 2,15, degrau middle → high cai de 5,6× para 3,8× |
 | 2026-11-30 | [Code Mode da Cloudflare e o custo fixo](2026-11-30-code-mode-e-custo-fixo.md) | `search` + `execute` descartado (11 tools, não 2.500); bloco de níveis repetido 5×, schema pesa 2× a descrição; meta ≤ 12.000 caracteres com teste-catraca, sem tirar tool do carregamento |
