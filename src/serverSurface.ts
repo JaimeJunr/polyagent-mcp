@@ -1,26 +1,40 @@
-import { Client } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import { SkillsClient } from "@modelcontextprotocol/client/ext/skills";
 import type { Tool } from "@modelcontextprotocol/server";
+import type { Profile } from "./profile.js";
+import { createPolyagentServer, loadSkillCatalog } from "./server.js";
+
+export interface ServedSkill {
+  name: string;
+  description: string;
+}
 
 export interface ServerSurface {
   tools: Tool[];
   instructions: string;
+  /** O que um host com a extensão de Skills do MCP lista em toda sessão (issue #121). */
+  skills: ServedSkill[];
 }
 
-// Sobe uma cópia do servidor só para ler tools e instruções. CLAUDE_MD/SKILL=off garantem que ela
-// nunca escreva no CLAUDE.md nem nas skills. Usada pelo doctor e pelo teste-catraca.
-export async function readServerSurface(command: string, args: string[], env: NodeJS.ProcessEnv): Promise<ServerSurface> {
+// Monta o servidor em processo (issue #118) e lê o que um host veria: tools, instruções e a listagem
+// de skills. Não sobe processo, não passa pelo preflight do bwrap nem pelos syncs de boot (index.ts).
+// Usada pelo doctor e pelo teste-catraca.
+export async function readServerSurface(profile?: Profile): Promise<ServerSurface> {
+  const server = createPolyagentServer(await loadSkillCatalog(), profile);
   const client = new Client({ name: "polyagent-surface", version: "0" });
-  const transport = new StdioClientTransport({
-    command,
-    args,
-    env: { ...env, POLYAGENT_CLAUDE_MD: "off", POLYAGENT_SKILL: "off" } as Record<string, string>,
-  });
-  await client.connect(transport);
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverTransport);
+  await client.connect(clientTransport);
   try {
     const { tools } = await client.listTools();
-    return { tools, instructions: client.getInstructions() ?? "" };
+    const listing = await new SkillsClient(client).list();
+    const skills = listing.skills.map((skill) => ({
+      name: String(skill.frontmatter.name ?? ""),
+      description: String(skill.frontmatter.description ?? ""),
+    }));
+    return { tools, instructions: client.getInstructions() ?? "", skills };
   } finally {
     await client.close();
+    await server.close();
   }
 }

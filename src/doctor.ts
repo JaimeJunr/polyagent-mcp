@@ -3,7 +3,7 @@ import type { Engine } from "./cli.js";
 import type { Profile } from "./profile.js";
 
 // Lógica pura do `doctor`: veredito de economia e texto do relatório. Toda I/O (achar binários,
-// ler o log, subir o servidor para medir o custo fixo) fica em doctorCli.ts.
+// ler o log, montar o servidor em processo para medir o custo fixo) fica em doctorCli.ts.
 
 export type Verdict = "saves" | "no-saving" | "no-engine";
 
@@ -30,6 +30,8 @@ export interface FixedCost {
   profile?: Profile;
   /** Schemas que o perfil minimal manteria sempre carregados; base do "tiraria N". */
   minimalAlwaysLoadChars?: number;
+  /** Nome + descrição das skills servidas pelo MCP: o host com a extensão as lista em toda sessão (issue #121). */
+  skillListingChars?: number;
 }
 
 export interface ToolCost {
@@ -54,9 +56,15 @@ export function toolCostChars(costs: ToolCost[]): number {
   return costs.reduce((sum, cost) => sum + cost.descriptionChars + cost.schemaChars, 0);
 }
 
+export function skillListingChars(skills: { name: string; description: string }[]): number {
+  return skills.reduce((sum, skill) => sum + skill.name.length + skill.description.length, 0);
+}
+
 // Uma só fórmula para o doctor e para o teste-catraca (test/fixed-cost.test.ts).
-export function fixedCostTotal(fixed: Pick<FixedCost, "alwaysLoadChars" | "instructionsChars" | "hookChars">): number {
-  return fixed.alwaysLoadChars + fixed.instructionsChars + (fixed.hookChars ?? 0);
+export function fixedCostTotal(
+  fixed: Pick<FixedCost, "alwaysLoadChars" | "instructionsChars" | "hookChars" | "skillListingChars">,
+): number {
+  return fixed.alwaysLoadChars + fixed.instructionsChars + (fixed.hookChars ?? 0) + (fixed.skillListingChars ?? 0);
 }
 
 export function hookDisabled(mode: string | undefined): boolean {
@@ -137,6 +145,9 @@ function fixedCostLines(fixed: FixedCost | null, error?: string): string[] {
       `    ${name}: ${descriptionChars} descrição + ${schemaChars} schema`),
     `  instruções do servidor: ${fixed.instructionsChars}`,
     `  texto do hook no início da sessão: ${fixed.hookDisabled ? "desligado (POLYAGENT_HOOK_MODE=off)" : fixed.hookChars ?? "não instalado"}`,
+    ...(fixed.skillListingChars === undefined ? [] : [
+      `  nome + descrição da skill servida pelo MCP (listagem de skills): ${fixed.skillListingChars}`,
+    ]),
     ...profileLines(fixed),
   ];
 }

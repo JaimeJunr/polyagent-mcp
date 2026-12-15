@@ -75,7 +75,7 @@ describe("runCursor converte cota em erro acionável (US-006)", () => {
 describe("superfície: toda chamada a runCursor declara a tool", () => {
   it("todo runCursor de index.ts passa `tool`", () => {
     const repoRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
-    const indexSrc = readFileSync(path.join(repoRoot, "src", "index.ts"), "utf8");
+    const indexSrc = readFileSync(path.join(repoRoot, "src", "server.ts"), "utf8");
     const calls = indexSrc.match(/runCursor\(\{/g) ?? [];
     // Casa o BLOCO da chamada, não `tool: "` solto no arquivo: um literal desses em qualquer outro
     // lugar mascararia uma chamada nova sem tool, e o erro de cota voltaria a sair sem sugestão.

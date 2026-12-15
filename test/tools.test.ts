@@ -5,7 +5,9 @@ import path from "node:path";
 import { AA_LINE } from "../src/claudeMd.js";
 
 const repoRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
-const indexSrc = readFileSync(path.join(repoRoot, "src", "index.ts"), "utf8");
+const indexSrc = readFileSync(path.join(repoRoot, "src", "server.ts"), "utf8");
+// O boot (preflight, syncs, stdio) ficou em index.ts quando o registro foi para server.ts (issue #118).
+const bootSrc = readFileSync(path.join(repoRoot, "src", "index.ts"), "utf8");
 // O README ficou curto; tabela de tools e escada AA moram em docs/.
 const readme = ["docs/tools.md", "docs/steering.md"]
   .map((f) => readFileSync(path.join(repoRoot, f), "utf8")).join("\n");
@@ -66,14 +68,14 @@ describe("tool surface (US-003)", () => {
   });
 
   it("sincroniza o bloco do CLAUDE.md no boot, antes de servir, sem quebrar o startup", () => {
-    const sync = indexSrc.indexOf('syncClaudeMd(CLAUDE_MD_PATH, "boot"');
+    const sync = bootSrc.indexOf('syncClaudeMd(CLAUDE_MD_PATH, "boot"');
     expect(sync).toBeGreaterThan(-1);
-    expect(indexSrc.slice(sync - 200, sync)).toMatch(/if \(CLAUDE_MD_BOOT_SYNC\)/);
-    const serve = indexSrc.indexOf("serveStdio(createPolyagentServer, {");
+    expect(bootSrc.slice(sync - 200, sync)).toMatch(/if \(CLAUDE_MD_BOOT_SYNC\)/);
+    const serve = bootSrc.indexOf("serveStdio(() => createPolyagentServer(skillCatalog), {");
     expect(serve).toBeGreaterThan(-1);
     expect(sync).toBeLessThan(serve);
     // Sem onerror o serveStdio descarta a falha da fábrica em silêncio.
-    expect(indexSrc.slice(serve, serve + 200)).toContain("onerror:");
+    expect(bootSrc.slice(serve, serve + 200)).toContain("onerror:");
     const pkg = JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf8"));
     expect(pkg.scripts["install-claude-md"]).toBe("node dist/installClaudeMd.js");
   });
@@ -137,7 +139,7 @@ describe("tool surface (US-003)", () => {
       "fan_out", "rate",
     ];
     for (const tool of alwaysLoad) {
-      expect(registeredToolBlock(tool)).toContain(`_meta: alwaysLoadMeta(PROFILE, "${tool}")`);
+      expect(registeredToolBlock(tool)).toContain(`_meta: alwaysLoadMeta(profile, "${tool}")`);
     }
     for (const tool of ["read_slice", "generate_image", "follow_up", "bridge_stats", "decide"]) {
       expect(registeredToolBlock(tool)).not.toContain("alwaysLoadMeta(");

@@ -5,13 +5,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { DEFAULT_TIMEOUT_MS, engineHealthy, hasEngine, type Engine } from "./cli.js";
 import { PROFILE_ALWAYS_LOAD, resolveProfile } from "./profile.js";
 import {
-  hookDisabled, isAlwaysLoaded, measureToolCost, renderDoctor, savingsVerdict, toolCostChars,
+  hookDisabled, isAlwaysLoaded, measureToolCost, renderDoctor, savingsVerdict, skillListingChars, toolCostChars,
   type DoctorReport, type EngineStatus, type FixedCost,
 } from "./doctor.js";
 import { readServerSurface } from "./serverSurface.js";
 import { engineHealthReport, QUOTA_WINDOW_MS, readUsage } from "./usage.js";
 
-// Diagnóstico explícito: lê engines e saúde, sobe uma cópia do servidor só para medir o custo fixo.
+// Diagnóstico explícito: lê engines e saúde e monta o servidor em processo só para medir o custo fixo.
 const ENGINES: Engine[] = ["codex", "claude", "grok", "opencode", "kimi", "muse"];
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -32,7 +32,8 @@ async function hookChars(): Promise<number | null> {
 }
 
 async function measureFixedCost(): Promise<FixedCost> {
-  const { tools, instructions } = await readServerSurface(process.execPath, [join(HERE, "index.js")], process.env);
+  const profile = resolveProfile(process.env.POLYAGENT_PROFILE);
+  const { tools, instructions, skills } = await readServerSurface(profile);
   const alwaysLoadBreakdown = tools.filter(isAlwaysLoaded).map(measureToolCost);
   const minimalBreakdown = tools.filter((t) => PROFILE_ALWAYS_LOAD.minimal.includes(t.name)).map(measureToolCost);
   const off = hookDisabled(process.env.POLYAGENT_HOOK_MODE);
@@ -42,8 +43,9 @@ async function measureFixedCost(): Promise<FixedCost> {
     instructionsChars: instructions.length,
     hookChars: off ? 0 : await hookChars(),
     hookDisabled: off,
-    profile: resolveProfile(process.env.POLYAGENT_PROFILE),
+    profile,
     minimalAlwaysLoadChars: toolCostChars(minimalBreakdown),
+    skillListingChars: skillListingChars(skills),
   };
 }
 

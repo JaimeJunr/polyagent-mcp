@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { engineHealthy } from "../src/cli.js";
-import { estimateTokens, hookDisabled, measureToolCost, renderDoctor, savingsVerdict } from "../src/doctor.js";
+import { estimateTokens, fixedCostTotal, hookDisabled, measureToolCost, renderDoctor, savingsVerdict } from "../src/doctor.js";
 
 describe("savingsVerdict", () => {
   it("diz que poupa custo do host quando o codex está saudável", () => {
@@ -80,6 +80,23 @@ describe("estimateTokens e renderDoctor", () => {
     });
     expect(text).toContain("49 caracteres");
     expect(text).toContain("example: 5 descrição + 33 schema");
+  });
+});
+
+describe("listagem da skill servida pelo MCP (issue #121)", () => {
+  it("soma nome + descrição da skill ao total do custo fixo", () => {
+    expect(fixedCostTotal({ alwaysLoadChars: 100, instructionsChars: 20, hookChars: 3, skillListingChars: 509 })).toBe(632);
+    expect(fixedCostTotal({ alwaysLoadChars: 100, instructionsChars: 20, hookChars: 3 })).toBe(123);
+  });
+
+  it("mostra a listagem da skill como linha própria no relatório", () => {
+    const text = renderDoctor({
+      engines: [],
+      verdict: savingsVerdict(["codex"], []),
+      fixedCost: { alwaysLoadChars: 100, instructionsChars: 20, hookChars: 3, skillListingChars: 509 },
+    });
+    expect(text).toContain("632 caracteres");
+    expect(text).toContain("listagem de skills): 509");
   });
 });
 

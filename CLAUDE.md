@@ -29,9 +29,13 @@ There is no linter configured. `npm run build` (tsc, `strict: true`) is the type
 Small modules under `src/`, with pure logic covered by `test/*.test.ts`. The split exists so
 the **pure logic is testable without spawning a worker process**:
 
-- `index.ts` — MCP server + tool registrations (eleven tools: `delegate`, `explore`,
+- `index.ts` — boot only (issue #118): `sandboxPreflight()`, boot syncs of CLAUDE.md and skill,
+  `loadSkillCatalog()` and `serveStdio(() => createPolyagentServer(catalog))`. `dist/index.js` stays the bin.
+- `server.ts` — `createPolyagentServer(skillCatalog, profile)` builds the MCP server + tool registrations
+  (eleven tools: `delegate`, `explore`,
   `read_slice`, `run_filtered`, `web_lookup`, `fan_out`, `generate_image`, `follow_up`,
-  `bridge_stats`, `decide`, `rate`).
+  `bridge_stats`, `decide`, `rate`) with no transport, preflight or disk write, so it can be built
+  in-process. Tests that pin tool wiring by source text read `server.ts`.
   Owns tool descriptions and the shared `routing` params (`cwd`/`model`/`effort`). The second arg
   to `new McpServer(...)` is an `instructions` string that states the routing boundary
   (read/locate/web/grunt-work → bridge tools; native Read only when about to edit). These load at
@@ -97,19 +101,21 @@ the **pure logic is testable without spawning a worker process**:
   `<!-- polyagent-mcp-managed: routing-skill v=… -->` marker: a same-name file without it is user-owned
   and never written. `npm run install-skill` (`src/installSkill.ts`, `--dry-run`) creates it; boot only
   refreshes marked copies, never creates, never throws. `POLYAGENT_SKILL=off` disables the boot refresh.
-  Since issue #119 `index.ts` also serves the same text through the MCP Skills extension
+  Since issue #119 `server.ts` also serves the same text through the MCP Skills extension
   (`SkillCatalog` + `memorySkillFiles` from `@modelcontextprotocol/server/ext/skills`, SDK v2.4.0):
   Claude Code 2.1.331+ lists it as `polyagent:polyagent` with no install, and only name + description
   enter the context. `claude -p` does not load MCP skills. Claude Code sends `skills/get` only on a
   2026-07-28 connection, so the server boots through `serveStdio(createPolyagentServer)` (era chosen per
   connection), not `StdioServerTransport` + `connect()`, which only speaks 2025. Tests that fake `McpServer` must also
   `vi.mock("@modelcontextprotocol/server/ext/skills")`, or `attach()` throws on the fake.
-- `doctor.ts` / `doctorCli.ts` — `npm run doctor` inicia o servidor de `dist/` com os syncs de CLAUDE.md e skill
-  desligados. O custo fixo soma descrição e JSON do `inputSchema` das tools alwaysLoad, instruções do
-  servidor e texto do `SessionStart` quando disponível e ativo. `savingsVerdict` avalia a saúde das engines
+- `doctor.ts` / `doctorCli.ts` — `npm run doctor` monta o servidor em processo (`InMemoryTransport`, sem
+  subir processo, sem preflight nem syncs de boot). O custo fixo soma descrição e JSON do `inputSchema` das
+  tools alwaysLoad, instruções do servidor, texto do `SessionStart` quando disponível e ativo e, desde a
+  #121, nome + descrição das skills servidas pelo MCP (`skillListingChars`). `savingsVerdict` avalia a saúde das engines
   e se a configuração poupa custo do host. `test/fixed-cost.test.ts` mede o perfil `full` a partir do código
   fonte e aplica `FIXED_COST_CEILING` (só desce). Os dois leem a superfície por `src/serverSurface.ts` e somam
-  com `fixedCostTotal`; a frase AA vem só de `AA_LINE` em `claudeMd.ts`. Medição e método em `research/2026-11-30-code-mode-e-custo-fixo.md`.
+  com `fixedCostTotal`; a frase AA vem só de `AA_LINE` em `claudeMd.ts`. Medição e método em `research/2026-11-30-code-mode-e-custo-fixo.md`;
+  rebase do teto com a listagem da skill em `research/2026-12-14-custo-fixo-listagem-skill.md`.
 
 ### Engines & tiers (multi-CLI)
 
