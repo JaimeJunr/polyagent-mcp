@@ -116,6 +116,10 @@ the **pure logic is testable without spawning a worker process**:
   fonte e aplica `FIXED_COST_CEILING` (só desce). Os dois leem a superfície por `src/serverSurface.ts` e somam
   com `fixedCostTotal`; a frase AA vem só de `AA_LINE` em `claudeMd.ts`. Medição e método em `research/2026-11-30-code-mode-e-custo-fixo.md`;
   rebase do teto com a listagem da skill em `research/2026-12-14-custo-fixo-listagem-skill.md`.
+  Tokens: `CHARS_PER_TOKEN=2.5` (schemas + instruções) + `DEFERRED_TOOLS_OVERHEAD_TOKENS=190`, calibrados contra `claude -p` real
+  (full +4.156, minimal +2.881 por requisição; a razão 4 dava ~1,65× menos). Mudou a superfície ou o modelo do
+  host: remedir com o comando de `research/2026-12-14-custo-fixo-sem-delegar.md` antes de mexer nas constantes.
+  Hook e listagem da skill ficaram fora da calibração e contam a `PROSE_CHARS_PER_TOKEN=4`.
 
 ### Engines & tiers (multi-CLI)
 

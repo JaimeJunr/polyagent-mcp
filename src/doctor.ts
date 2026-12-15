@@ -1,11 +1,11 @@
 import type { Tool } from "@modelcontextprotocol/server";
-import type { Engine } from "./cli.js";
+import { TIERS, type Engine } from "./cli.js";
 import type { Profile } from "./profile.js";
 
 // Lógica pura do `doctor`: veredito de economia e texto do relatório. Toda I/O (achar binários,
 // ler o log, montar o servidor em processo para medir o custo fixo) fica em doctorCli.ts.
 
-export type Verdict = "saves" | "no-saving" | "no-engine";
+export type Verdict = "codex-primary" | "no-saving" | "no-engine";
 
 export interface SavingsVerdict {
   verdict: Verdict;
@@ -83,15 +83,51 @@ export interface DoctorReport {
   fixedCostError?: string;
 }
 
-/** Aproximação de 4 caracteres por token: é estimativa, nunca contagem do tokenizer. */
+/**
+ * Calibração contra o `claude -p` real (research/2026-12-14-custo-fixo-sem-delegar.md): perfil full
+ * (10.047 caracteres) somou 4.156 tokens por requisição, minimal (6.817) 2.881. O ajuste de dois pontos
+ * dá ~2,5 caracteres por token (schemas JSON tokenizam mais denso que prosa; a razão antiga, 4, dava
+ * ~1,65× menos) e ~190 tokens que não crescem com a superfície (busca de tools e lista das adiadas do
+ * Claude Code, que o doctor não enxerga). Medido com Sonnet 5.5; outra família pode contar diferente.
+ */
+export const CHARS_PER_TOKEN = 2.5;
+export const DEFERRED_TOOLS_OVERHEAD_TOKENS = 190;
+/** Prosa (texto do hook, listagem da skill) ficou fora da calibração: segue a aproximação usual de 4. */
+export const PROSE_CHARS_PER_TOKEN = 4;
+/**
+ * Contextos de referência para a fração do custo fixo. A mediana medida nas sessões do mantenedor
+ * (267 mil tokens por requisição, mesmo estudo) não vale para todo usuário, então mostramos uma
+ * sessão curta e uma longa.
+ */
+export const REFERENCE_CONTEXT_TOKENS = [50_000, 250_000] as const;
+
+/** Estimativa por caracteres, nunca contagem do tokenizer. */
 export function estimateTokens(chars: number): number {
-  return Math.ceil(chars / 4);
+  return Math.ceil(chars / CHARS_PER_TOKEN);
+}
+
+/**
+ * Tokens que a superfície inteira acrescenta a cada requisição, com a parte fixa do host.
+ * `schemaChars` = descrições + schemas + instruções (calibrados); `proseChars` = hook + listagem da skill.
+ */
+export function estimateSurfaceTokens(schemaChars: number, proseChars = 0): number {
+  return estimateTokens(schemaChars) + Math.ceil(proseChars / PROSE_CHARS_PER_TOKEN) + DEFERRED_TOOLS_OVERHEAD_TOKENS;
+}
+
+function percent(part: number, whole: number): string {
+  return `${((part / whole) * 100).toFixed(1).replace(".", ",")}%`;
+}
+
+function referenceShares(tokens: number): string {
+  const [short, long] = REFERENCE_CONTEXT_TOKENS;
+  return `${percent(tokens, short)} numa requisição de ${short / 1000} mil tokens, ${percent(tokens, long)} numa de ${long / 1000} mil`;
 }
 
 /**
  * Os três níveis têm Codex como titular e a reserva é o Claude (a mesma assinatura do host).
- * Sem Codex saudável, delegar por nível não poupa cota. Números: research/2026-11-15-limiar-tamanho.md,
- * medidos em custo de API do host; a economia de cota da assinatura NÃO está demonstrada.
+ * Sem Codex saudável, delegar por nível não poupa cota. Números: research/2026-11-15-limiar-tamanho.md
+ * (adendo com o worker middle), medidos em custo de API do host; a economia de cota da assinatura NÃO
+ * está demonstrada. O lote passou 3 de 6 com Luna e com Sol (issue #109): não afirmar economia nele.
  */
 export function savingsVerdict(installed: Engine[], unhealthy: Engine[]): SavingsVerdict {
   const usable = installed.filter((e) => !unhealthy.includes(e));
@@ -104,9 +140,10 @@ export function savingsVerdict(installed: Engine[], unhealthy: Engine[]): Saving
   }
   if (usable.includes("codex")) {
     return {
-      verdict: "saves",
-      headline: "Com este setup o polyagent poupa custo do host em tarefa média ou maior "
-        + "(medido: -27% a -31%; lote -40% a -45%). Em tarefa minúscula custa mais (+67%). "
+      verdict: "codex-primary",
+      headline: "Num teste com o GPT-6.1 Sol como worker, delegar tarefa média poupou custo do host "
+        + `(-31%, 6 de 6 entregas certas); o middle atual (${TIERS.middle.primary.model}) não foi medido. Em lote só 3 de 6 `
+        + "delegações passaram: por entrega certa a economia não está demonstrada. Em tarefa minúscula custa mais (+67%). "
         + "A economia de cota da assinatura não está demonstrada.",
       reasons: ["O codex é o titular dos três níveis e é uma assinatura diferente da do host."],
     };
@@ -142,8 +179,12 @@ export function savingsVerdict(installed: Engine[], unhealthy: Engine[]): Saving
 function fixedCostLines(fixed: FixedCost | null, error?: string): string[] {
   if (!fixed) return [`Custo fixo: não medido (${error ?? "servidor não subiu"}).`];
   const total = fixedCostTotal({ ...fixed, hookChars: fixed.hookDisabled ? 0 : fixed.hookChars });
+  const prose = (fixed.hookDisabled ? 0 : fixed.hookChars ?? 0) + (fixed.skillListingChars ?? 0);
+  const tokens = estimateSurfaceTokens(total - prose, prose);
   return [
-    `Custo fixo por sessão (estimativa, 4 caracteres por token): ${total} caracteres, cerca de ${estimateTokens(total)} tokens.`,
+    `Custo fixo em cada requisição (estimativa: ${CHARS_PER_TOKEN.toString().replace(".", ",")} caracteres por token nos schemas, `
+      + `${PROSE_CHARS_PER_TOKEN} na prosa, + ${DEFERRED_TOOLS_OVERHEAD_TOKENS} do Claude Code): ${total} caracteres, `
+      + `cerca de ${tokens} tokens; ${referenceShares(tokens)}.`,
     `  descrições + schemas das tools sempre carregadas: ${fixed.alwaysLoadChars}`,
     ...(fixed.alwaysLoadBreakdown ?? []).map(({ name, descriptionChars, schemaChars }) =>
       `    ${name}: ${descriptionChars} descrição + ${schemaChars} schema`),

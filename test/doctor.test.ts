@@ -1,13 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { engineHealthy } from "../src/cli.js";
-import { estimateTokens, fixedCostTotal, HOST_SERVER_ALIAS, hookDisabled, measureToolCost, renderDoctor, savingsVerdict, skillListingChars } from "../src/doctor.js";
+import { engineHealthy, TIERS } from "../src/cli.js";
+import { estimateSurfaceTokens, estimateTokens, fixedCostTotal, HOST_SERVER_ALIAS, hookDisabled, measureToolCost, renderDoctor, savingsVerdict, skillListingChars } from "../src/doctor.js";
 
 describe("savingsVerdict", () => {
   it("diz que poupa custo do host quando o codex está saudável", () => {
     const v = savingsVerdict(["codex", "claude"], []);
-    expect(v.verdict).toBe("saves");
-    expect(v.headline).toContain("média ou maior");
+    // O nome diz o setup (codex titular), não uma economia provada: o texto ressalva o lote e a cota.
+    expect(v.verdict).toBe("codex-primary");
+    expect(v.headline).toContain("tarefa média");
     expect(v.headline).toContain("não está demonstrada");
+  });
+
+  it("não afirma economia no lote: só 3 de 6 delegações passaram (issue #109)", () => {
+    const v = savingsVerdict(["codex", "claude"], []);
+    expect(v.headline).not.toMatch(/lote -40% a -45%/);
+    expect(v.headline).toContain("3 de 6");
+    expect(v.headline).toContain("+67%");
+  });
+
+  it("não atribui ao middle de hoje o resultado medido com o GPT-6.1 Sol", () => {
+    const v = savingsVerdict(["codex", "claude"], []);
+    expect(v.headline).not.toContain("no nível middle poupou");
+    expect(v.headline).toContain("GPT-6.1 Sol");
+    expect(v.headline).toContain(`middle atual (${TIERS.middle.primary.model})`);
   });
 
   it("diz com todas as letras que não poupa cota quando só há claude", () => {
@@ -49,9 +64,20 @@ describe("savingsVerdict", () => {
 });
 
 describe("estimateTokens e renderDoctor", () => {
-  it("estima tokens por 4 caracteres, arredondando para cima", () => {
-    expect(estimateTokens(13907)).toBe(3477);
+  it("estima tokens por 2,5 caracteres, arredondando para cima", () => {
+    expect(estimateTokens(10047)).toBe(4019);
     expect(estimateTokens(0)).toBe(0);
+  });
+
+  it("bate com a medição real do claude -p em 2026-12-14 (full +4.156, minimal +2.881)", () => {
+    // research/2026-12-14-custo-fixo-sem-delegar.md: 10.047 e 6.817 caracteres medidos pelo doctor.
+    expect(Math.abs(estimateSurfaceTokens(10047) - 4156) / 4156).toBeLessThan(0.03);
+    expect(Math.abs(estimateSurfaceTokens(6817) - 2881) / 2881).toBeLessThan(0.03);
+  });
+
+  it("conta prosa (hook, listagem da skill) a 4 caracteres por token, fora da calibração dos schemas", () => {
+    // 10047 a 2,5 = 4019; 1131 de prosa a 4 = 283; mais 190.
+    expect(estimateSurfaceTokens(10047, 1131)).toBe(4492);
   });
 
   it("marca o custo fixo como estimativa e mostra o veredito", () => {
@@ -63,6 +89,13 @@ describe("estimateTokens e renderDoctor", () => {
     expect(text).toContain("estimativa");
     expect(text).toContain("codex");
     expect(text).toContain("19300");
+    // Schemas + instruções (16321) a 2,5 = 6529; hook (2979, prosa) a 4 = 745; mais 190 do Claude Code.
+    expect(text).toContain("cerca de 7464 tokens");
+    expect(text).toContain("em cada requisição");
+    // Fração em contextos de referência, não na mediana de um usuário só: 7464/50000 e 7464/250000.
+    expect(text).toContain("14,9% numa requisição de 50 mil tokens");
+    expect(text).toContain("3,0% numa de 250 mil");
+    expect(text).not.toContain("mantenedor");
   });
 
   it("mede e detalha só a descrição e o JSON do inputSchema de cada tool", () => {
@@ -142,6 +175,7 @@ describe("perfil no doctor", () => {
     expect(text).toContain("Perfil: full");
     expect(text).toContain("POLYAGENT_PROFILE=minimal");
     expect(text).toContain("4519");
+    expect(text).toContain("cerca de 1808 tokens");
   });
 
   it("no perfil minimal não oferece trocar para minimal", () => {
