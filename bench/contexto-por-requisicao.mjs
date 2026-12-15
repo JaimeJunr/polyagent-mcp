@@ -46,6 +46,8 @@ function sizeInWindow(line, sinceMs, untilMs) {
   const size = (usage.input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0);
   // Sem os dois ids não há como reconhecer cópia: conta a resposta em vez de fundi-la com outras.
   const key = entry.message?.id && entry.requestId ? `${entry.message.id}|${entry.requestId}` : undefined;
+  // O Claude Code às vezes grava a mesma resposta antes com uso zero e depois com o real: a de uso
+  // zero é ignorada sem marcar a chave, senão a real some (70 respostas na janela do estudo).
   return size > 0 ? { size, key } : undefined;
 }
 
