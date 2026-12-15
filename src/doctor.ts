@@ -1,5 +1,5 @@
 import type { Tool } from "@modelcontextprotocol/server";
-import type { Engine } from "./cli.js";
+import { TIERS, type Engine } from "./cli.js";
 import type { Profile } from "./profile.js";
 
 // Lógica pura do `doctor`: veredito de economia e texto do relatório. Toda I/O (achar binários,
@@ -127,9 +127,9 @@ export function savingsVerdict(installed: Engine[], unhealthy: Engine[]): Saving
   if (usable.includes("codex")) {
     return {
       verdict: "saves",
-      headline: "Com este setup, delegar tarefa média no nível middle poupou custo do host "
-        + "(medido com o GPT-6.1 Sol: -31%, 6 de 6 entregas certas). Em lote só 3 de 6 delegações passaram: por entrega certa "
-        + "a economia não está demonstrada. Em tarefa minúscula custa mais (+67%). "
+      headline: "Num teste com o GPT-6.1 Sol como worker, delegar tarefa média poupou custo do host "
+        + `(-31%, 6 de 6 entregas certas); o middle atual (${TIERS.middle.primary.model}) não foi medido. Em lote só 3 de 6 `
+        + "delegações passaram: por entrega certa a economia não está demonstrada. Em tarefa minúscula custa mais (+67%). "
         + "A economia de cota da assinatura não está demonstrada.",
       reasons: ["O codex é o titular dos três níveis e é uma assinatura diferente da do host."],
     };

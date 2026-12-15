@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { engineHealthy } from "../src/cli.js";
+import { engineHealthy, TIERS } from "../src/cli.js";
 import { estimateSurfaceTokens, estimateTokens, fixedCostTotal, HOST_SERVER_ALIAS, hookDisabled, measureToolCost, renderDoctor, savingsVerdict, skillListingChars } from "../src/doctor.js";
 
 describe("savingsVerdict", () => {
@@ -15,6 +15,13 @@ describe("savingsVerdict", () => {
     expect(v.headline).not.toMatch(/lote -40% a -45%/);
     expect(v.headline).toContain("3 de 6");
     expect(v.headline).toContain("+67%");
+  });
+
+  it("não atribui ao middle de hoje o resultado medido com o GPT-6.1 Sol", () => {
+    const v = savingsVerdict(["codex", "claude"], []);
+    expect(v.headline).not.toContain("no nível middle poupou");
+    expect(v.headline).toContain("GPT-6.1 Sol");
+    expect(v.headline).toContain(`middle atual (${TIERS.middle.primary.model})`);
   });
 
   it("diz com todas as letras que não poupa cota quando só há claude", () => {
