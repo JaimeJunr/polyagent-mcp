@@ -8,7 +8,7 @@ import {
 } from "../src/cli.js";
 
 const repoRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
-const indexSrc = readFileSync(path.join(repoRoot, "src", "index.ts"), "utf8");
+const indexSrc = readFileSync(path.join(repoRoot, "src", "server.ts"), "utf8");
 
 const AUX = ["explore", "read_slice", "run_filtered", "web_lookup"] as const;
 const NON_CODEX_ENGINES = (Object.keys(ENGINE_CAPABILITIES) as Engine[])
@@ -162,7 +162,7 @@ describe("superfície das tools auxiliares (US-004)", () => {
   it("as quatro auxiliares declaram engine no próprio inputSchema", () => {
     for (const tool of AUX) {
       const block = indexSrc.match(
-        new RegExp(`registerTool\\(\\s*"${tool}"[\\s\\S]*?\\n  \\},\\n`),
+        new RegExp(`^([ \\t]*)server\\.registerTool\\(\\s*"${tool}"[\\s\\S]*?\\n\\1  \\},\\n`, "m"),
       )?.[0] ?? "";
       expect(block, tool).toMatch(/engine: z\s*\n?\s*\.string\(\)|engine: z\.string\(\)/);
     }

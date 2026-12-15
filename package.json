@@ -6,13 +6,14 @@
   "bin": {
     "polyagent-mcp": "dist/index.js",
     "polyagent-mcp-install-claude-md": "dist/installClaudeMd.js",
-    "polyagent-mcp-install-skill": "dist/installSkill.js"
+    "polyagent-mcp-install-skill": "dist/installSkill.js",
+    "polyagent-mcp-doctor": "dist/doctorCli.js"
   },
   "files": [
     "dist"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "scripts": {
     "build": "tsc",
@@ -23,7 +24,8 @@
     "bench": "npm run build && node bench/aux-bench.mjs",
     "bench:jev": "node bench/jev-bench.mjs",
     "install-claude-md": "node dist/installClaudeMd.js",
-    "install-skill": "node dist/installSkill.js"
+    "install-skill": "node dist/installSkill.js",
+    "doctor": "node dist/doctorCli.js"
   },
   "keywords": [
     "mcp",
@@ -42,8 +44,9 @@
   "author": "JaimeJunr",
   "license": "MIT",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.12.0",
-    "zod": "^3.23.8"
+    "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "^4.2.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

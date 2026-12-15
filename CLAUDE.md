@@ -8,7 +8,7 @@ An MCP server (stdio) that lets any MCP host delegate to headless coding-agent C
 Claude Code, and an opt-in Cursor fallback. The fleet handles implementation, project mapping,
 surgical reads, filtered command output, and web lookups without putting the worker's full raw
 context into the caller. The design goal of every tool is **context economy**: `format()` in
-`src/index.ts` logs the char count returned to context, because that char count is the real cost
+`src/server.ts` logs the char count returned to context, because that char count is the real cost
 being optimized.
 
 ## Commands
@@ -29,9 +29,13 @@ There is no linter configured. `npm run build` (tsc, `strict: true`) is the type
 Small modules under `src/`, with pure logic covered by `test/*.test.ts`. The split exists so
 the **pure logic is testable without spawning a worker process**:
 
-- `index.ts` — MCP server + tool registrations (eleven tools: `delegate`, `explore`,
+- `index.ts` — boot only (issue #118): `sandboxPreflight()`, boot syncs of CLAUDE.md and skill,
+  `loadSkillCatalog()` and `serveStdio(() => createPolyagentServer(catalog))`. `dist/index.js` stays the bin.
+- `server.ts` — `createPolyagentServer(skillCatalog, profile)` builds the MCP server + tool registrations
+  (eleven tools: `delegate`, `explore`,
   `read_slice`, `run_filtered`, `web_lookup`, `fan_out`, `generate_image`, `follow_up`,
-  `bridge_stats`, `decide`, `rate`).
+  `bridge_stats`, `decide`, `rate`) with no transport, preflight or disk write, so it can be built
+  in-process. Tests that pin tool wiring by source text read `server.ts`.
   Owns tool descriptions and the shared `routing` params (`cwd`/`model`/`effort`). The second arg
   to `new McpServer(...)` is an `instructions` string that states the routing boundary
   (read/locate/web/grunt-work → bridge tools; native Read only when about to edit). These load at
@@ -42,8 +46,8 @@ the **pure logic is testable without spawning a worker process**:
   subagents or a browser (subagents and skills cross via `agent` — name or inline `{prompt}` with the
   SKILL.md body; only MCP/browser steps stay on the host). Measured live 2026-09-27: an inline persona
   is followed, the repo's `.claude/skills` is visible (inside cwd), `~/.claude/skills` and
-  `~/.claude/plugins` are not — a skill's bundled files outside cwd never reach the worker. `sessionStartContext` and
-  the managed CLAUDE.md block carry the same two points. `delegate`, `explore`, `run_filtered`,
+  `~/.claude/plugins` need a skill handoff to expose bundled files. The full AA tier summary appears in
+  `delegate.level` on the MCP surface. In profile `full`, `delegate`, `explore`, `run_filtered`,
   `web_lookup`, `fan_out` and `rate` register with
   `_meta: { "anthropic/alwaysLoad": true }` so Claude Code (≥2.1.121) eagerly loads their schemas.
   Secondary tools (`read_slice` since 2026-11-16, `generate_image`, `follow_up`, `bridge_stats`, `decide`) stay deferred.
@@ -93,10 +97,25 @@ the **pure logic is testable without spawning a worker process**:
   generates it from `TIERS`, `syncSkill` writes `<root>/polyagent/SKILL.md` for each of `SKILL_ROOTS`
   (`~/.claude/skills` and `~/.agents/skills`; `POLYAGENT_SKILL_ROOTS` overrides). The always-loaded
   `CLAUDE.md` block routes; the skill loads on demand and carries the how-to (worker prompt shape,
-  `deny`, `agent` handover, `follow_up` `mode:'ask'`, `rate` scale). Ownership is the
+  `engine` overrides, `deny` matching, `agent` handover, `follow_up` `mode:'ask'`, `rate` scale). Ownership is the
   `<!-- polyagent-mcp-managed: routing-skill v=… -->` marker: a same-name file without it is user-owned
   and never written. `npm run install-skill` (`src/installSkill.ts`, `--dry-run`) creates it; boot only
   refreshes marked copies, never creates, never throws. `POLYAGENT_SKILL=off` disables the boot refresh.
+  Since issue #119 `server.ts` also serves the same text through the MCP Skills extension
+  (`SkillCatalog` + `memorySkillFiles` from `@modelcontextprotocol/server/ext/skills`, SDK v2.4.0):
+  Claude Code 2.1.331+ lists it as `polyagent:polyagent` with no install, and only name + description
+  enter the context. `claude -p` does not load MCP skills. Claude Code sends `skills/get` only on a
+  2026-07-28 connection, so the server boots through `serveStdio(createPolyagentServer)` (era chosen per
+  connection), not `StdioServerTransport` + `connect()`, which only speaks 2025. Tests that fake `McpServer` must also
+  `vi.mock("@modelcontextprotocol/server/ext/skills")`, or `attach()` throws on the fake.
+- `doctor.ts` / `doctorCli.ts` — `npm run doctor` monta o servidor em processo (`InMemoryTransport`, sem
+  subir processo, sem preflight nem syncs de boot). O custo fixo soma descrição e JSON do `inputSchema` das
+  tools alwaysLoad, instruções do servidor, texto do `SessionStart` quando disponível e ativo e, desde a
+  #121, nome + descrição das skills servidas pelo MCP (`skillListingChars`). `savingsVerdict` avalia a saúde das engines
+  e se a configuração poupa custo do host. `test/fixed-cost.test.ts` mede o perfil `full` a partir do código
+  fonte e aplica `FIXED_COST_CEILING` (só desce). Os dois leem a superfície por `src/serverSurface.ts` e somam
+  com `fixedCostTotal`; a frase AA vem só de `AA_LINE` em `claudeMd.ts`. Medição e método em `research/2026-11-30-code-mode-e-custo-fixo.md`;
+  rebase do teto com a listagem da skill em `research/2026-12-14-custo-fixo-listagem-skill.md`.
 
 ### Engines & tiers (multi-CLI)
 
@@ -119,7 +138,10 @@ tier path; it is available as a fallback only when `POLYAGENT_ENABLE_CURSOR=1`
   procs). `parseCliJson` is tolerant of cursor AND grok single-object shapes; codex uses the JSONL parser.
   **Armadilha de versão:** um id novo de modelo pode falhar com `failed to refresh available models`
   quando o codex-cli instalado é antigo. Em 2026-09-30, `gpt-6.1-sol` falhou na versão 0.155.1
-  e funcionou na 0.159.2; atualizar com `npm i -g @openai/codex`.
+  e funcionou na 0.159.2. Atualizar com `codex update`: na máquina do dono o codex é a instalação
+  standalone (`~/.local/bin/codex` → `~/.codex/packages/standalone/current/bin/codex`), e
+  `npm i -g @openai/codex` falha com `EEXIST` nesse link. O `codex update` guarda a versão anterior em
+  `~/.codex/packages/standalone/releases/` (2026-12-14: 0.169.0 → 0.177.4, issue #125).
   Session id: codex emits it as **`thread_id`** in the `thread.started` event (NOT `session_id`) —
   `parseCodexJsonl` reads `thread_id` (with `session_id` as fallback), else `follow_up` on a Codex
   delegate loses the session. Resume is a **subcommand**, not a flag: `buildCodexArgs` emits
@@ -171,17 +193,20 @@ reload refreshes it, so rejecting numbers left those sessions with no `delegate`
 `notifications/tools/list_changed` would not help them: the stale schema lives in the transcript,
 and a fresh connection already lists tools on initialize.
 All three primaries use the codex subscription: low=GPT-6 Luna max (codex),
-middle=GPT-6.2 Sol medium (codex), high=GPT-6.2 Astra xhigh (codex).
-AA index v5: Luna max 28 / US$0.15, Sol 6.2 medium 53 / cost not published, Astra xhigh 62 / ~US$2.5 estimated.
+middle=GPT-6.2 Sol medium (codex), high=GPT-6.3 Astra high (codex).
+AA coding index (Codex): Luna max 26 / US$0.19, Sol 6.2 medium 45 / US$0.57, Astra 6.3 high 54 / US$2.15.
 Reserves (owner decisions 2026-10-25 and 2026-11-17):
 low → claude `claude-haiku-5-5` xhigh; middle → claude `claude-haiku-5-5` max;
 high → claude `claude-opus-5-5` high. Each reserve uses the other subscription.
-Decision and evidence: `research/2026-11-17-gpt-6-2-sol-astra.md`.
+Decision and evidence: `research/2026-11-17-gpt-6-2-sol-astra.md` and
+`research/2026-12-14-gpt-6-3-astra.md`.
 Three names simplify the host's choice; explicit model/effort overrides and historical costs remain.
 
 Ids confirmed in real execution: `gpt-6-luna` on 2026-09-23; `gpt-6.2-sol` and
 `gpt-6.2-astra` on 2026-11-17 with codex-cli 0.169.0 at low, medium and max effort.
 Xhigh was not run individually; `models_cache.json` lists low..ultra for both.
+`gpt-6.3-astra` was confirmed on 2026-12-14 with codex-cli 0.177.4 at low and high.
+Codex-cli 0.169.0 does not list it.
 `claude-opus-5-5` with high effort was confirmed on 2026-09-26 (`modelUsage`).
 The alias `opus` still resolves to the old `claude-opus-5` — use the full id.
 **Custo:** high é caro e usa Codex; a reserva Claude compartilha a assinatura do host Claude Code.
@@ -218,6 +243,7 @@ persona resolution, timeout budget note, and explicit `model`/`effort` overrides
   `webLookupPrompt`, `generateImagePrompt`, `fanOutArbiterPrompt`). The tools' behavior lives in these prompt strings,
   so changing a tool's contract usually means editing a prompt here (and its test), not `cli.ts`.
 - `usage.ts` — JSONL usage log behind `POLYAGENT_LOG`; drives the `bridge_stats` and `rate` tools.
+  `workerQuota` guarda o percentual inteiro da cota do Codex a partir de `token_count` no rollout, como snapshot em vez de delta (issue #108).
   New delegate/fan_out receipts store named `requestedLevel`; old `fast_delegate` receipts keep neutral `0`.
   Readers/stats tolerate numeric `requestedLevel` in old logs and skip malformed JSONL lines.
   `bridge_stats` mostra tabela de saúde só das engines vistas no log (score com duas casas,
@@ -244,7 +270,7 @@ Jev is not an engine and is not part of `TIERS` or `FAST_CANDIDATES`. Key resolu
 `OPENROUTER_API_KEY`, then `.openrouter.key` in `~/.local/share/opencode/auth.json`, then the system
 keyring: `lookupKeyringSecret(OPENROUTER_KEYRING_ATTRS)` in `cli.ts` runs `secret-tool lookup` on the
 item the `secret-request --keyring openrouter --env OPENROUTER_API_KEY` skill stores (5 s timeout;
-`index.ts` caches only a hit). Found 2026-10-24: the registered server had neither env nor file, so
+`server.ts` caches only a hit). Found 2026-10-24: the registered server had neither env nor file, so
 every decision since 2026-10-19 logged `choice: null` although the flags were on.
 "Jev" names the integration, not the model: `JEV_MODEL` (`resolveJevModel`, env
 `POLYAGENT_JEV_MODEL`) defaults to `baseten/elephant-1:free` — free, same `/v1/systemone` schema.
@@ -253,8 +279,9 @@ skips at 0.85), shadow exact 24/25 vs 19/25 for `typesafe/jev-1.13`. Trade-offs:
 32K) and the OpenRouter `:free` limit (20 req/min, 50/day; 1000/day with ≥ US$10 credit) — a
 429 is just a Jev error, so the existing fallbacks apply. `POLYAGENT_JEV_MODEL=typesafe/jev-1.13`
 brings back the pay-per-token Jev. `decide` is secondary/deferred and has no `anthropic/alwaysLoad` metadata.
-Three internal uses are **on by default** since 2026-10-24 (the owner is the only MCP user and an
-opt-in flag gets forgotten); `0`/`false`/`off`/`no` disables each. Without an OpenRouter key every
+Three internal uses were **on by default** since 2026-10-24 (the owner was the only MCP user); since 2026-11-20 the
+default is on **only when a key is resolvable at boot** (env or opencode auth, never the keyring: that spawns `secret-tool`),
+and an explicit `1`/`on` still forces it (`resolveJevFlag`); a fresh install makes no external call; `0`/`false`/`off`/`no` disables each. Without an OpenRouter key every
 call fails fast and takes the existing fallback. `POLYAGENT_JEV_FANOUT` asks Jev whether at least two
 successful `fan_out` consensus workers substantially agree; probability at or above
 `POLYAGENT_JEV_FANOUT_THRESHOLD` (default 0.85) returns the first successful output and worker
@@ -335,7 +362,7 @@ points, all in `cli.ts`:
   A nota usa `codexEnvCause` para distinguir CODEX_HOME ausente, filesystem read-only e falha do
   app-server, com trecho de stderr em uma linha (até 200 caracteres), redigido antes do corte.
   `fallbackFrom` carrega causa, stderr redigido (até 500 caracteres) e duração, inclusive quando
-  o retry falha. O boundary de chamada em `index.ts` grava a tentativa codex uma única vez com
+  o retry falha. O boundary de chamada em `server.ts` grava a tentativa codex uma única vez com
   `outcome: "failure"` e `error`, sem `sessionId` para preservar o join de `ratingStats`; assim
   o health aprende a falha. A tentativa seguinte pertence à engine efetiva. `logUsage` segue
   best-effort, nunca lança. Erros codex fora de ambiente não disparam esse retry.
@@ -434,7 +461,7 @@ points, all in `cli.ts`:
   `python`, `git` in `test/deny-bwrap.test.ts`).
 - **Mandatory, with no graceful fallback.** `SANDBOX_ON` is true unless `POLYAGENT_SANDBOX` is
   `off`/`0`/`false`/`no`/empty. With the sandbox on and `bwrap` missing from PATH, `sandboxPreflight()`
-  (called in `index.ts` right before `server.connect`) throws naming the remedy (installing
+  (called in `index.ts` right before `serveStdio`) throws naming the remedy (installing
   bubblewrap), so the server never boots degraded; `runOnce` rejects with the same `BWRAP_MISSING`
   message if the binary disappears after the preflight. There is no stderr-warning path any more — a
   warning the MCP caller never saw was how a security guarantee got dropped silently.
@@ -543,7 +570,7 @@ points, all in `cli.ts`:
 - **`read_slice` must return source lines, not just `file:line` prefixes** — this is an explicit
   instruction in `readSlicePrompt` and was a real regression (commit c41c2af). Preserve it.
 - **`read_slice` blocks full-file/verbatim dumps before spawning a worker.** `isFullFileRequest` in
-  `prompts.ts` is a deterministic code guard called by the handler in `index.ts`, not just prompt text;
+  `prompts.ts` is a deterministic code guard called by the handler in `server.ts`, not just prompt text;
   the prompt's soft-guard remains fallback coverage for regex misses.
 - **`generate_image` is codex-only.** It is the sole tool with no cursor fallback: the built-in
   `image_gen`/`gpt-image-2` (keyless, via the ChatGPT/Codex subscription) exists only in codex, so the
@@ -565,7 +592,12 @@ points, all in `cli.ts`:
   `execvp`) e o fallback de engine continua decidindo pelo
   `isCodexEnvError` sobre a message/stderr. Não colapse os canais de volta: a classificação de causa
   (cota, rate limit, auth) depende do stdout preservado.
-- **Core tools are `alwaysLoad`.** `delegate`, `explore`, `run_filtered`, `web_lookup`,
+- **`alwaysLoad` follows the install profile** (`src/profile.ts`, env `POLYAGENT_PROFILE`, default `full`).
+  Use `alwaysLoadMeta(PROFILE, "<tool>")`. Profile `minimal` preloads `delegate`, `explore` and `run_filtered`.
+  The doctor reports the cost difference between the profiles.
+- **`bridge_stats` opens with a log-only delegation report** (`src/delegationReport.ts`, last 7 days): days with worker calls, calls per engine/outcome, calls on the `claude` engine (same subscription as a Claude Code host), calls on a non-primary engine (fallback or explicit `engine`; the log cannot tell them apart), calls per level. The fan_out result receipt carries `resultReceipt: true` so it is not counted as a worker call. It never says "saved"; the host-cost comparison needs transcripts and lives in issue #106.
+- **`delegate` warns on tiny tasks** (`isTinyTaskRequest`/`appendTinyTaskHint` in `prompts.ts`, env `POLYAGENT_TINY_GUARD`, default on): a deterministic surface heuristic (≤ 400 chars, ≤ 1 file path, no batch words, no commit/PR/build) that appends one line to the result. It warns after the run and never blocks; the limit (short prompt hiding big work passes) is in the code comment. Do not turn it into a block without new evidence.
+- **Core tools are `alwaysLoad` in `full`.** `delegate`, `explore`, `run_filtered`, `web_lookup`,
   `fan_out` and `rate` register with
   `_meta: { "anthropic/alwaysLoad": true }` so Claude Code (≥2.1.121) eagerly loads their schemas
   instead of deferring them. Deferred tools lose to always-loaded native Read/Grep — that was the
@@ -642,8 +674,8 @@ até skills básicas para um worker. Usar `Skill` nativamente é válido; `deleg
   via `PreToolUse`, mas o lembrete no início da sessão chega antes da escolha da ferramenta.
   `sessionStartContext()` injects it as `additionalContext` before the first tool decision and
   pre-marks `preload` in the dedup file so the PreToolUse piggyback never repeats it.
-  `sessionStartContext()` and `AGENT_PREF_BODY` não citam mais `fast_delegate` (removido); antes: prefer it over
-  `delegate` for simple/urgent work where speed matters more than picking a level.
+  O texto mantém os seletores do ToolSearch e a preferência por `explore()` direto. As instruções
+  MCP cobrem o roteamento geral. O `SubagentStart` recebe o texto mais completo de `AGENT_PREF_BODY`.
 - Fail-open on errors: any error → print nothing, exit 0. SubagentStart and SessionStart paths are
   unchanged by redirect mode.
 - Padrão virou `nudge` porque os estudos `research/2026-11-15-piloto-controlado.md` e `research/2026-11-15-limiar-tamanho.md` mediram que delegar tarefa pequena custa mais (tiny +67%) e o bloqueio forçava esse caminho; `redirect` segue disponível por env.
@@ -678,7 +710,7 @@ when an agent runs here.
 
 - **Skills** (`.claude/skills/`): `model-refresh` (new model released → ids, placement, tests,
   docs), `run-bench` (measure models on the real bridge path), `add-engine` (touch points for a new
-  CLI), `ship` (commit → PR → merge → rebuild `dist/` → MCP restart). Each one's `description` says
+  CLI), `pr` (commit → PR → merge → rebuild `dist/` → MCP restart). Each one's `description` says
   when it applies.
 - **Hooks** (`.claude/settings.json`, versioned): `polyagent-git-sync.sh` (SessionStart,
   fast-forward only on a clean tree) and `polyagent-pr-reminder.sh` (after `git push`, reminds to
@@ -695,7 +727,7 @@ when an agent runs here.
 
 - ESM + TypeScript, Node16 module resolution. `dist/` and `node_modules/` are gitignored;
   imports use `.js` extensions (Node16 requirement) even though sources are `.ts`. Note "Node16"
-  is the TS `moduleResolution`, not the runtime — `package.json` `engines` requires Node `>=18`.
+  is the TS `moduleResolution`, not the runtime — `package.json` `engines` requires Node `>=20` (SDK v2, since issue #119).
 - Comments are in Portuguese; code identifiers and prompt strings are in English. Match this.
 - Cross-cutting env vars are read once as module-level consts in `cli.ts`/`usage.ts` — add new
   config there, don't scatter `process.env` reads.

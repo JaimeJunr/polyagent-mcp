@@ -15,8 +15,8 @@ describe("branding (US-001)", () => {
     expect(pkg.description).toMatch(/claude/i);
   });
 
-  it("src/index.ts registers the McpServer as polyagent-mcp", () => {
-    const source = readFileSync(path.join(repoRoot, "src", "index.ts"), "utf8");
+  it("src/server.ts registers the McpServer as polyagent-mcp", () => {
+    const source = readFileSync(path.join(repoRoot, "src", "server.ts"), "utf8");
     expect(source).toMatch(/new McpServer\(\s*\{\s*name:\s*"polyagent-mcp"/);
     expect(source).not.toMatch(/name:\s*"cursor-mcp-bridge"/);
   });

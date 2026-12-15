@@ -90,7 +90,7 @@ export function delegateShadowRequest(prompt: string): AskJevParams {
         criteria: {
           low: "Mechanical work and routine implementation; GPT-6 Luna max (codex), AA index v5 28 / US$0.15.",
           middle: "Implementation or reasoning beyond low; GPT-6.2 Sol medium (codex), AA index v5 53 / cost not published. Low/middle cover most work.",
-          high: "Hard debugging, cross-file impact or a costly verdict after cheaper levels fail; expensive GPT-6.2 Astra xhigh (codex), AA index v5 62 / ~US$2.5 estimated; its Claude reserve shares the Claude Code host subscription.",
+          high: "Hard debugging, cross-file impact or a costly verdict after cheaper levels fail; expensive GPT-6.3 Astra high (codex), AA coding index 54 / US$2.15; its Claude reserve shares the Claude Code host subscription.",
         },
       },
       ...CLARITY_QUESTIONS,

@@ -34,4 +34,4 @@ Candidatos, tarefas e gabarito: `bench/aux-bench.mjs`. Formato da saída:
    pay-per-token).
 2. Cruze com as notas de uso (`bridge_stats`), quando houver volume.
 3. Estudo em `research/AAAA-MM-DD-<assunto>.md` + linha em `research/README.md`.
-4. Mudança de default: skill `model-refresh` (passo 3) e `ship`.
+4. Mudança de default: skill `model-refresh` (passo 3) e `pr`.

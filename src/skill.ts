@@ -1,11 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { LEVELS, TIERS } from "./cli.js";
+import { LEVELS } from "./cli.js";
+import { AA_LINE, tierEntry } from "./claudeMd.js";
 
 // Skill gerenciada, no mesmo molde do ai-memory: o bloco do CLAUDE.md fica sempre carregado e
 // curto; a skill só entra quando a descrição casa com a tarefa, então carrega o "como usar bem"
-// (prompt de worker, deny, follow_up, nota) que não cabe no contexto fixo. Gerada de TIERS para
+// (prompt de worker, engine, deny, agent, follow_up, nota) que não cabe no contexto fixo. Gerada de TIERS para
 // os níveis nunca divergirem do código.
 export const SKILL_NAME = "polyagent";
 export const SKILL_MARKER_PREFIX = "<!-- polyagent-mcp-managed: routing-skill";
@@ -43,12 +44,7 @@ export function skillPath(root: string): string {
 }
 
 function tierLines(): string {
-  return LEVELS
-    .map((level) => {
-      const { primary } = TIERS[level];
-      return `- \`${level}=${primary.engine} ${primary.model} ${primary.effort ?? ""}`.trimEnd() + "`";
-    })
-    .join("\n");
+  return LEVELS.map((level) => `- \`${tierEntry(level)}\``).join("\n");
 }
 
 export function renderPolyagentSkill(version: string): string {
@@ -107,18 +103,38 @@ Pass the name as a quoted JSON string: \`{"level": "<name>"}\` with \`"low"\`, \
 without quotes is invalid JSON and the host
 rejects the call before it reaches polyagent.
 
-AA index v5: Luna max 28 / US$0.15, Sol 6.2 medium 53 / cost not published, Astra xhigh 62 / ~US$2.5 estimated. Start at the lowest level that can do it; low and
+${AA_LINE}. Start at the lowest level that can do it; low and
 middle cover most implementation. Go to high only after a cheaper level failed, or for a frontier verdict
 (hard debugging, cross-file impact, merge/no-merge). High runs on codex; its reserve shares the Claude Code subscription with you.
 
 For \`fan_out\`, start with \`levels: ["low", "middle"]\`; add \`"high"\` only when they disagree or the verdict is costly.
 
+## Override the engine
+
+- \`delegate\`, \`explore\` and \`run_filtered\` accept \`codex\`, \`grok\`, \`claude\`, \`opencode\`, \`kimi\`, \`muse\`
+  and \`cursor\` (Cursor requires \`POLYAGENT_ENABLE_CURSOR=1\`). \`web_lookup\` needs web search, so it only
+  accepts \`codex\` or \`claude\`. Read-only tools need the sandbox with any non-Codex engine.
+- In \`delegate\`, \`engine\` overrides the level's primary engine. If they differ, the tier model and effort
+  are not inherited. Pass compatible \`model\` and \`effort\` overrides or use the selected CLI's defaults.
+  OpenCode defaults to \`openrouter/inception/mercury-2\` (set \`POLYAGENT_OPENCODE_MODEL\` to change it).
+  Explicit OpenCode models must use \`provider/model\` format, e.g. \`google/gemini-3.8-flash\`.
+- The call's \`engine\` beats \`POLYAGENT_EXPLORE_ENGINE\`, \`POLYAGENT_RUN_FILTERED_ENGINE\` or
+  \`POLYAGENT_WEB_LOOKUP_ENGINE\` for the corresponding tool. With neither override, the fast cascade
+  skips missing or unhealthy engines, including those out of quota: Codex GPT-6 Luna medium, Claude
+  Haiku 5.5 medium (both subscriptions), then OpenRouter mercury-2 (pay per token), Grok 4.5 low and
+  opt-in Cursor. On Codex, \`explore\` and \`web_lookup\` use \`POLYAGENT_EXPLORE_MODEL\` and
+  \`POLYAGENT_EXPLORE_EFFORT\` as defaults. The web cascade stops at Claude.
+
 ## Guardrails
 
 - \`deny\` on \`delegate\` blocks commands inside the sandbox (exit 126):
-  \`deny: ["git push", "git merge", "rm", "npx prisma migrate"]\`. Rules are a command plus the args that
-  identify it. It catches commands on PATH, not scripts run by path (\`./manage.py\`) or indirect runs
-  (\`npm run migrate\`). It is a guardrail against accidents, not a security boundary.
+  \`deny: ["git push", "git merge", "rm", "make db-up", "npx prisma migrate", "python manage.py migrate", "docker compose down"]\`.
+  Rules name a command and the args that identify it. For Git, match the subcommand after global options.
+  For other commands, args must occur as an ordered subsequence of exact tokens, so \`make -j4 db-up\`
+  and \`docker compose -f x.yml down\` match but \`db-up2\` does not. Only commands on PATH are caught,
+  so scripts run by path (\`bin/rails\`, \`./manage.py\`) and indirect runs (\`npm run migrate\`) bypass
+  the shim. The worker is told up front. This is a guardrail against accidents, not a security boundary:
+  the worker can reach the binary another way. Requires bwrap and is refused when \`POLYAGENT_SANDBOX=off\`.
 - \`explore\`, \`read_slice\` and \`web_lookup\` are read-only. \`delegate\` and \`run_filtered\`
   have full access.
 
@@ -126,9 +142,15 @@ For \`fan_out\`, start with \`levels: ["low", "middle"]\`; add \`"high"\` only w
 
 Workers do not load your subagents or skills on their own. Pass them through \`agent\`:
 
-- subagent: \`agent: "<name>"\` (from \`.claude/agents\` or plugins);
-- skill: \`agent: { skill: "<plugin:name>" }\`. Its SKILL.md becomes the persona and its folder is mounted read-only;
-- inline persona: \`agent: { prompt: "..." }\`.
+- Subagent: \`agent: "<name>"\`, e.g. \`pit:issue-investigator\` or \`code-reviewer\`. Names resolve
+  from the worker project's, host project's or home \`.claude/agents\` and from \`~/.claude/plugins\`.
+- Skill: \`agent: { skill: "plugin:name" }\`, e.g. \`{ skill: "ivt-quality:security-audit" }\`.
+  Its SKILL.md becomes the persona, and its folder (including \`scripts/\` and \`references/\`) is mounted
+  read-only in the worker sandbox.
+- Inline persona: \`agent: { prompt: "..." }\` skips file lookup.
+
+Personas work at every level and with every engine. Claude uses \`--append-system-prompt\`, Grok uses
+\`--rules\`, Codex uses \`developer_instructions\`, and Cursor, OpenCode, Kimi and Muse prefix the prompt.
 
 ## After the result
 

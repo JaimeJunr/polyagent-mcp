@@ -1,9 +1,9 @@
 ---
-name: ship
-description: Use when a polyagent-mcp change is ready to commit, open a PR, merge, or "go live" — including "abre o PR", "mergeia", "commita", or when a newly added/changed MCP tool does not show up (or still behaves the old way) in the host session after merging.
+name: pr
+description: Use when a polyagent-mcp change is ready to commit, open a PR, merge, or "go live" — including "abre o PR", "mergeia", "commita", "/pr" (formerly `ship`; Claude Code's built-in /ship hid this skill), or when a newly added/changed MCP tool does not show up (or still behaves the old way) in the host session after merging.
 ---
 
-# ship — do diff até a tool nova aparecer no host
+# pr — do diff até a tool nova aparecer no host
 
 A entrega só termina quando o **processo MCP que o host roda** tem o código novo. O host executa
 `dist/index.js` (registrado em `~/.claude.json`, servidor `polyagent`), e esse processo foi iniciado
@@ -25,8 +25,8 @@ antes do seu build: merge sem rebuild + restart = tool nova invisível.
 
 ```js
 // node --input-type=module -e '...' na raiz do repo
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 const c = new Client({ name: "t", version: "0" });
 await c.connect(new StdioClientTransport({ command: "node", args: ["dist/index.js"], env: { ...process.env } }));
 console.log((await c.listTools()).tools.map((t) => t.name));

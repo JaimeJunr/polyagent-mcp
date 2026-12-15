@@ -32,9 +32,10 @@ describe("estimateCostPerTask", () => {
     expect(estimateCostPerTask("codex", "gpt-6.1-sol", "xhigh")).toBe(0.39);
   });
 
-  // Custos não publicados não podem herdar o max nem uma estimativa inventada.
-  it.each(["low", "medium", "high", "xhigh"])("leaves GPT-6.2 Sol %s cost undefined", (effort) => {
+  // Custos do índice geral não podem ser herdados do max ou tirados do índice de código.
+  it.each(["low", "medium", "high", "xhigh"])("leaves unpublished general index costs undefined at %s", (effort) => {
     expect(estimateCostPerTask("codex", "gpt-6.2-sol", effort)).toBeUndefined();
+    expect(estimateCostPerTask("codex", "gpt-6.3-astra", effort)).toBeUndefined();
   });
 
   it.each([
@@ -42,7 +43,8 @@ describe("estimateCostPerTask", () => {
     ["gpt-6.2-astra", "max", 4.00],
     ["gpt-6.2-astra", "xhigh", 2.5],
     ["gpt-6.2-astra", "high", 2.1],
-  ] as const)("looks up GPT-6.2 %s %s cost", (model, effort, cost) => {
+    ["gpt-6.3-astra", "max", 6.13],
+  ] as const)("looks up %s %s cost", (model, effort, cost) => {
     expect(estimateCostPerTask("codex", model, effort)).toBe(cost);
   });
 
