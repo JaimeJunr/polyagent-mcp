@@ -101,7 +101,7 @@ async function attempt(arm,task,rep) {
     : task.id === 'tiny' ? tinyCheckScript(workspace) : task.id === 'medium' ? mediumCheckScript(workspace) : null;
   const check = checkScript ? spawnSync(process.execPath,['--input-type=module','-e',checkScript],{encoding:'utf8'}) : null;
   const workers = workerUsage(summary.handles);
-  const evidence = trialEvidence({hostAnswer:summary.answer,expected:task.expected,checkStatus:check ? check.status : null,handles:summary.handles,workerAnswers:summary.workerAnswers});
+  const evidence = trialEvidence({hostAnswer:summary.answer,expected:task.expected,hasCheck:check !== null,checkStatus:check ? check.status : null,handles:summary.handles,workerAnswers:summary.workerAnswers});
   const bridgeLog = jsonLines(log).map(entry => ({tool:entry.tool,engine:entry.engine,model:entry.model,outcome:entry.outcome,durationMs:entry.durationMs,outChars:entry.outChars}));
   const row = {task:task.id,project:task.project,rep,arm,startedUtc:new Date(started).toISOString(),durationMs:Date.now()-started,
     exitCode:run.code,timeout:run.timedOut,isError:summary.isError,accepted:trialAccepted({answerCorrect:evidence.answerCorrect,exitCode:run.code,isError:summary.isError,timeout:run.timedOut,bridgeLog,requiresDelegation:arm==='coarse'||arm==='slim',workerCount:evidence.workerCount}),

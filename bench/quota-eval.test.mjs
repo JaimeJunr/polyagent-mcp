@@ -41,7 +41,7 @@ test('accepts verified successful delegation and rejects absent delegation in co
 // Issue #109: em 9 tentativas o worker respondeu em prosa (o brief do host não pedia o JSON), o código passou no
 // check e o host respondeu certo; o harness reprovou porque contava como worker só a resposta com o JSON da tarefa.
 test('counts a delegation whose worker answered in prose, as in 0-batch-coarse', () => {
-  const evidence=trialEvidence({hostAnswer:'```json\n{"done":true}\n```',expected:{done:true},checkStatus:0,
+  const evidence=trialEvidence({hostAnswer:'```json\n{"done":true}\n```',expected:{done:true},hasCheck:true,checkStatus:0,
     handles:['codex:01a1e133-9b3f-74d1-b649-ae4fd0957998'],workerAnswers:['Red: 6 testes, 5 falharam. Green: 6 de 6 passaram.']});
   assert.deepEqual(evidence,{hostAnswerCorrect:true,checkPassed:true,answerCorrect:true,workerAnswerMatches:[false],workerCount:1});
   const run={answerCorrect:evidence.answerCorrect,exitCode:0,isError:false,timeout:false,bridgeLog:[{outcome:'success'}],requiresDelegation:true,workerCount:evidence.workerCount};
@@ -49,13 +49,21 @@ test('counts a delegation whose worker answered in prose, as in 0-batch-coarse',
 });
 
 test('still rejects a coarse trial with no worker handle or a red check', () => {
-  const base={hostAnswer:'{"done":true}',expected:{done:true},checkStatus:0,handles:[],workerAnswers:[]};
+  const base={hostAnswer:'{"done":true}',expected:{done:true},hasCheck:true,checkStatus:0,handles:[],workerAnswers:[]};
   assert.equal(trialEvidence(base).workerCount,0);
   const red=trialEvidence({...base,checkStatus:1,handles:['codex:abcdefgh1234']});
   assert.equal(red.checkPassed,false);
   assert.equal(red.answerCorrect,false);
-  assert.equal(trialEvidence({...base,checkStatus:null}).checkPassed,null);
-  assert.equal(trialEvidence({...base,checkStatus:null}).answerCorrect,true);
+  const noCheck=trialEvidence({...base,hasCheck:false,checkStatus:null});
+  assert.equal(noCheck.checkPassed,null);
+  assert.equal(noCheck.answerCorrect,true);
+});
+
+// spawnSync devolve status null quando o check não sobe ou morre por sinal: isso não é "tarefa sem check".
+test('rejects a configured check that ended without an exit status', () => {
+  const evidence=trialEvidence({hostAnswer:'{"done":true}',expected:{done:true},hasCheck:true,checkStatus:null,handles:['codex:abcdefgh1234'],workerAnswers:[]});
+  assert.equal(evidence.checkPassed,false);
+  assert.equal(evidence.answerCorrect,false);
 });
 
 test('slim experiment retains the fixed Codex worker and complete prompt', () => {

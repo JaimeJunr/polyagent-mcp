@@ -99,7 +99,7 @@ JSON final, que é tarefa do host, não do worker.
 
 Conferência: as 24 tentativas `coarse` de `medium`/`batch`, repontuadas com `trialEvidence` + `trialAccepted` a
 partir dos streams do host, dão 24/24 aceitas (o check entra como verde nas 3 sem workspace: duas aceitas na época
-e a reconstruída). `tsc --noEmit` limpo; `vitest run` 1065 de 1065 testes em 53 arquivos.
+e a reconstruída). `tsc --noEmit` limpo; `vitest run` 1066 de 1066 testes em 53 arquivos. Check configurado que termina sem status (não sobe ou morre por sinal) reprova; só tarefa sem check fica com `checkPassed` null.
 
 ## Nova rodada: não é necessária para fechar a #109
 
