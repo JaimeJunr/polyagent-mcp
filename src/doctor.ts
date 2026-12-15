@@ -56,8 +56,12 @@ export function toolCostChars(costs: ToolCost[]): number {
   return costs.reduce((sum, cost) => sum + cost.descriptionChars + cost.schemaChars, 0);
 }
 
-export function skillListingChars(skills: { name: string; description: string }[]): number {
-  return skills.reduce((sum, skill) => sum + skill.name.length + skill.description.length, 0);
+// O host lista a skill do MCP como `<alias do servidor>:<nome>` (`polyagent:polyagent` no Claude Code).
+// O alias é o nome que o usuário dá ao servidor na config do host; INSTALL.md documenta `polyagent`.
+export const HOST_SERVER_ALIAS = "polyagent";
+
+export function skillListingChars(skills: { name: string; description: string }[], alias = HOST_SERVER_ALIAS): number {
+  return skills.reduce((sum, skill) => sum + `${alias}:${skill.name}`.length + skill.description.length, 0);
 }
 
 // Uma só fórmula para o doctor e para o teste-catraca (test/fixed-cost.test.ts).

@@ -20,15 +20,20 @@ subir processo nem passar pelo preflight do bwrap, e somam a listagem (`skillLis
 | Tools alwaysLoad (descrição + schema) | 8.694 | 8.694 |
 | Instruções do servidor | 1.353 | 1.353 |
 | Hook no início da sessão | 614 | 614 |
-| Listagem da skill (nome + descrição) | não contada | 507 |
-| **Total** | **10.661** | **11.168** |
+| Listagem da skill (`polyagent:polyagent` + descrição) | não contada | 517 |
+| **Total** | **10.661** | **11.178** |
+
+A listagem conta o nome como o host o mostra, `polyagent:polyagent` (19 caracteres), e não só o
+`name` do frontmatter (9): o prefixo é o alias do servidor na config do host (`HOST_SERVER_ALIAS`,
+`polyagent`, como no INSTALL.md). Quem registrar o servidor com outro alias terá alguns caracteres
+de diferença.
 
 As três primeiras parcelas são idênticas: a mudança de medição não alterou o que já era contado.
-O custo real não cresceu; os 507 caracteres já existiam desde a #119 e só passaram a ser vistos.
+O custo real não cresceu; os 517 caracteres já existiam desde a #119 e só passaram a ser vistos.
 
 ## Decisão
 
-O teto (`FIXED_COST_CEILING`) foi de 11.000 para 11.600: 11.000 + 507, arredondado para cima na
+O teto (`FIXED_COST_CEILING`) foi de 11.000 para 11.600: 11.000 + 517, arredondado para cima na
 centena. É rebase da medição, não aumento de custo; a regra "o teto só desce" continua valendo a
 partir daqui.
 

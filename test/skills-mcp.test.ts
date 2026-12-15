@@ -45,7 +45,7 @@ it("entrega o mesmo SKILL.md do install-skill, com digest verificado", async () 
   expect(file.text).toBe(renderPolyagentSkill(PACKAGE_VERSION));
 });
 
-it("a skill não entra no custo fixo: nenhuma tool nova", async () => {
+it("a skill não acrescenta tool: continuam 11 (a listagem dela conta no custo fixo, issue #121)", async () => {
   const { tools } = await client.listTools();
   expect(tools).toHaveLength(11);
 });

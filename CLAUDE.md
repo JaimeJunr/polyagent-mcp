@@ -8,7 +8,7 @@ An MCP server (stdio) that lets any MCP host delegate to headless coding-agent C
 Claude Code, and an opt-in Cursor fallback. The fleet handles implementation, project mapping,
 surgical reads, filtered command output, and web lookups without putting the worker's full raw
 context into the caller. The design goal of every tool is **context economy**: `format()` in
-`src/index.ts` logs the char count returned to context, because that char count is the real cost
+`src/server.ts` logs the char count returned to context, because that char count is the real cost
 being optimized.
 
 ## Commands
@@ -267,7 +267,7 @@ Jev is not an engine and is not part of `TIERS` or `FAST_CANDIDATES`. Key resolu
 `OPENROUTER_API_KEY`, then `.openrouter.key` in `~/.local/share/opencode/auth.json`, then the system
 keyring: `lookupKeyringSecret(OPENROUTER_KEYRING_ATTRS)` in `cli.ts` runs `secret-tool lookup` on the
 item the `secret-request --keyring openrouter --env OPENROUTER_API_KEY` skill stores (5 s timeout;
-`index.ts` caches only a hit). Found 2026-10-24: the registered server had neither env nor file, so
+`server.ts` caches only a hit). Found 2026-10-24: the registered server had neither env nor file, so
 every decision since 2026-10-19 logged `choice: null` although the flags were on.
 "Jev" names the integration, not the model: `JEV_MODEL` (`resolveJevModel`, env
 `POLYAGENT_JEV_MODEL`) defaults to `baseten/elephant-1:free` — free, same `/v1/systemone` schema.
@@ -359,7 +359,7 @@ points, all in `cli.ts`:
   A nota usa `codexEnvCause` para distinguir CODEX_HOME ausente, filesystem read-only e falha do
   app-server, com trecho de stderr em uma linha (até 200 caracteres), redigido antes do corte.
   `fallbackFrom` carrega causa, stderr redigido (até 500 caracteres) e duração, inclusive quando
-  o retry falha. O boundary de chamada em `index.ts` grava a tentativa codex uma única vez com
+  o retry falha. O boundary de chamada em `server.ts` grava a tentativa codex uma única vez com
   `outcome: "failure"` e `error`, sem `sessionId` para preservar o join de `ratingStats`; assim
   o health aprende a falha. A tentativa seguinte pertence à engine efetiva. `logUsage` segue
   best-effort, nunca lança. Erros codex fora de ambiente não disparam esse retry.
@@ -567,7 +567,7 @@ points, all in `cli.ts`:
 - **`read_slice` must return source lines, not just `file:line` prefixes** — this is an explicit
   instruction in `readSlicePrompt` and was a real regression (commit c41c2af). Preserve it.
 - **`read_slice` blocks full-file/verbatim dumps before spawning a worker.** `isFullFileRequest` in
-  `prompts.ts` is a deterministic code guard called by the handler in `index.ts`, not just prompt text;
+  `prompts.ts` is a deterministic code guard called by the handler in `server.ts`, not just prompt text;
   the prompt's soft-guard remains fallback coverage for regex misses.
 - **`generate_image` is codex-only.** It is the sole tool with no cursor fallback: the built-in
   `image_gen`/`gpt-image-2` (keyless, via the ChatGPT/Codex subscription) exists only in codex, so the

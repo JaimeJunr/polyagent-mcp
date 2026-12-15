@@ -23,9 +23,9 @@ export async function readServerSurface(profile?: Profile): Promise<ServerSurfac
   const server = createPolyagentServer(await loadSkillCatalog(), profile);
   const client = new Client({ name: "polyagent-surface", version: "0" });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  await server.connect(serverTransport);
-  await client.connect(clientTransport);
   try {
+    await server.connect(serverTransport);
+    await client.connect(clientTransport);
     const { tools } = await client.listTools();
     const listing = await new SkillsClient(client).list();
     const skills = listing.skills.map((skill) => ({
@@ -34,7 +34,8 @@ export async function readServerSurface(profile?: Profile): Promise<ServerSurfac
     }));
     return { tools, instructions: client.getInstructions() ?? "", skills };
   } finally {
-    await client.close();
-    await server.close();
+    // Fecha os dois lados mesmo quando o connect falhou; fechar o que não conectou não lança.
+    await client.close().catch(() => {});
+    await server.close().catch(() => {});
   }
 }
