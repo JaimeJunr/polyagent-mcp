@@ -5,7 +5,8 @@ import { estimateSurfaceTokens, estimateTokens, fixedCostTotal, HOST_SERVER_ALIA
 describe("savingsVerdict", () => {
   it("diz que poupa custo do host quando o codex está saudável", () => {
     const v = savingsVerdict(["codex", "claude"], []);
-    expect(v.verdict).toBe("saves");
+    // O nome diz o setup (codex titular), não uma economia provada: o texto ressalva o lote e a cota.
+    expect(v.verdict).toBe("codex-primary");
     expect(v.headline).toContain("tarefa média");
     expect(v.headline).toContain("não está demonstrada");
   });
@@ -74,6 +75,11 @@ describe("estimateTokens e renderDoctor", () => {
     expect(Math.abs(estimateSurfaceTokens(6817) - 2881) / 2881).toBeLessThan(0.03);
   });
 
+  it("conta prosa (hook, listagem da skill) a 4 caracteres por token, fora da calibração dos schemas", () => {
+    // 10047 a 2,5 = 4019; 1131 de prosa a 4 = 283; mais 190.
+    expect(estimateSurfaceTokens(10047, 1131)).toBe(4492);
+  });
+
   it("marca o custo fixo como estimativa e mostra o veredito", () => {
     const text = renderDoctor({
       engines: [{ engine: "codex", installed: true, healthy: true }],
@@ -83,11 +89,13 @@ describe("estimateTokens e renderDoctor", () => {
     expect(text).toContain("estimativa");
     expect(text).toContain("codex");
     expect(text).toContain("19300");
-    // 19300 / 2,5 = 7720, mais 190 do Claude Code para as tools adiadas.
-    expect(text).toContain("cerca de 7910 tokens");
+    // Schemas + instruções (16321) a 2,5 = 6529; hook (2979, prosa) a 4 = 745; mais 190 do Claude Code.
+    expect(text).toContain("cerca de 7464 tokens");
     expect(text).toContain("em cada requisição");
-    // 7910 / 267.475 tokens por requisição (mediana medida) = 3,0%.
-    expect(text).toContain("3,0%");
+    // Fração em contextos de referência, não na mediana de um usuário só: 7464/50000 e 7464/250000.
+    expect(text).toContain("14,9% numa requisição de 50 mil tokens");
+    expect(text).toContain("3,0% numa de 250 mil");
+    expect(text).not.toContain("mantenedor");
   });
 
   it("mede e detalha só a descrição e o JSON do inputSchema de cada tool", () => {

@@ -5,7 +5,7 @@ import type { Profile } from "./profile.js";
 // Lógica pura do `doctor`: veredito de economia e texto do relatório. Toda I/O (achar binários,
 // ler o log, montar o servidor em processo para medir o custo fixo) fica em doctorCli.ts.
 
-export type Verdict = "saves" | "no-saving" | "no-engine";
+export type Verdict = "codex-primary" | "no-saving" | "no-engine";
 
 export interface SavingsVerdict {
   verdict: Verdict;
@@ -92,21 +92,35 @@ export interface DoctorReport {
  */
 export const CHARS_PER_TOKEN = 2.5;
 export const DEFERRED_TOOLS_OVERHEAD_TOKENS = 190;
-/** Mediana de tokens de contexto por requisição nas sessões do dono, 2026-12-08..15 (mesmo estudo). */
-export const TYPICAL_REQUEST_TOKENS = 267_475;
+/** Prosa (texto do hook, listagem da skill) ficou fora da calibração: segue a aproximação usual de 4. */
+export const PROSE_CHARS_PER_TOKEN = 4;
+/**
+ * Contextos de referência para a fração do custo fixo. A mediana medida nas sessões do mantenedor
+ * (267 mil tokens por requisição, mesmo estudo) não vale para todo usuário, então mostramos uma
+ * sessão curta e uma longa.
+ */
+export const REFERENCE_CONTEXT_TOKENS = [50_000, 250_000] as const;
 
 /** Estimativa por caracteres, nunca contagem do tokenizer. */
 export function estimateTokens(chars: number): number {
   return Math.ceil(chars / CHARS_PER_TOKEN);
 }
 
-/** Tokens que a superfície inteira acrescenta a cada requisição, com a parte fixa do host. */
-export function estimateSurfaceTokens(chars: number): number {
-  return estimateTokens(chars) + DEFERRED_TOOLS_OVERHEAD_TOKENS;
+/**
+ * Tokens que a superfície inteira acrescenta a cada requisição, com a parte fixa do host.
+ * `schemaChars` = descrições + schemas + instruções (calibrados); `proseChars` = hook + listagem da skill.
+ */
+export function estimateSurfaceTokens(schemaChars: number, proseChars = 0): number {
+  return estimateTokens(schemaChars) + Math.ceil(proseChars / PROSE_CHARS_PER_TOKEN) + DEFERRED_TOOLS_OVERHEAD_TOKENS;
 }
 
-function typicalShare(tokens: number): string {
-  return `${((tokens / TYPICAL_REQUEST_TOKENS) * 100).toFixed(1).replace(".", ",")}%`;
+function percent(part: number, whole: number): string {
+  return `${((part / whole) * 100).toFixed(1).replace(".", ",")}%`;
+}
+
+function referenceShares(tokens: number): string {
+  const [short, long] = REFERENCE_CONTEXT_TOKENS;
+  return `${percent(tokens, short)} numa requisição de ${short / 1000} mil tokens, ${percent(tokens, long)} numa de ${long / 1000} mil`;
 }
 
 /**
@@ -126,7 +140,7 @@ export function savingsVerdict(installed: Engine[], unhealthy: Engine[]): Saving
   }
   if (usable.includes("codex")) {
     return {
-      verdict: "saves",
+      verdict: "codex-primary",
       headline: "Num teste com o GPT-6.1 Sol como worker, delegar tarefa média poupou custo do host "
         + `(-31%, 6 de 6 entregas certas); o middle atual (${TIERS.middle.primary.model}) não foi medido. Em lote só 3 de 6 `
         + "delegações passaram: por entrega certa a economia não está demonstrada. Em tarefa minúscula custa mais (+67%). "
@@ -165,11 +179,12 @@ export function savingsVerdict(installed: Engine[], unhealthy: Engine[]): Saving
 function fixedCostLines(fixed: FixedCost | null, error?: string): string[] {
   if (!fixed) return [`Custo fixo: não medido (${error ?? "servidor não subiu"}).`];
   const total = fixedCostTotal({ ...fixed, hookChars: fixed.hookDisabled ? 0 : fixed.hookChars });
-  const tokens = estimateSurfaceTokens(total);
+  const prose = (fixed.hookDisabled ? 0 : fixed.hookChars ?? 0) + (fixed.skillListingChars ?? 0);
+  const tokens = estimateSurfaceTokens(total - prose, prose);
   return [
-    `Custo fixo em cada requisição (estimativa: ${CHARS_PER_TOKEN.toString().replace(".", ",")} caracteres por token `
-      + `+ ${DEFERRED_TOOLS_OVERHEAD_TOKENS} do Claude Code): ${total} caracteres, cerca de ${tokens} tokens, `
-      + `${typicalShare(tokens)} de uma requisição de ${TYPICAL_REQUEST_TOKENS} tokens (mediana das sessões do mantenedor, 2026-12).`,
+    `Custo fixo em cada requisição (estimativa: ${CHARS_PER_TOKEN.toString().replace(".", ",")} caracteres por token nos schemas, `
+      + `${PROSE_CHARS_PER_TOKEN} na prosa, + ${DEFERRED_TOOLS_OVERHEAD_TOKENS} do Claude Code): ${total} caracteres, `
+      + `cerca de ${tokens} tokens; ${referenceShares(tokens)}.`,
     `  descrições + schemas das tools sempre carregadas: ${fixed.alwaysLoadChars}`,
     ...(fixed.alwaysLoadBreakdown ?? []).map(({ name, descriptionChars, schemaChars }) =>
       `    ${name}: ${descriptionChars} descrição + ${schemaChars} schema`),
