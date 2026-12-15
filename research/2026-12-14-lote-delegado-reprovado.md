@@ -83,19 +83,23 @@ JSON final, que é tarefa do host, não do worker.
   host a uma instrução do bench, não a entrega. Uso real não precisa do eco: quem responde ao usuário é o host.
 - **Worker mais forte**: o Sol reprovou o mesmo `batch` pelo mesmo motivo.
 
-## Proposta de correção (não aplicada, aguarda o dono)
+## Correção aplicada (2026-12-14, aprovada pelo dono)
 
-1. `bench/quota-eval.mjs`: `workerCount` passa a contar delegações que devolveram handle de worker
-   (`summary.handles.length`), não respostas de worker com o JSON da tarefa. O objetivo original do critério era
-   provar que o braço `coarse` delegou (a primeira rodada de 2026-11-15 foi descartada por 0 workers), e isso
-   continua coberto. Teste novo em `bench/quota-eval.test.mjs` com o caso real: worker com handle e resposta em prosa,
-   check verde → aceito.
-2. Cada linha do resultado passa a gravar `checkPassed` e `hostAnswerCorrect` separados de `workerAnswerMatches`,
-   para que a próxima reprovação se explique pelo JSONL sem precisar dos brutos da note2.
-3. Texto do `npm run doctor` (`src/doctor.ts`, `savingsVerdict`): trocar "Em lote só 3 de 6" pelos números
-   reavaliados (lote −40% a −45% no custo do host, 6 de 6), mantendo que a cota da assinatura e o custo do
-   worker não estão medidos.
-4. Adendo no estudo de 2026-11-15 apontando para este (feito junto com este estudo).
+1. `bench/quota-eval-core.mjs`: `trialEvidence` separa a evidência da tentativa. `workerCount` conta delegações que
+   devolveram handle de worker (`summary.handles.length`), não respostas de worker com o JSON da tarefa. O objetivo
+   original do critério era provar que o braço `coarse` delegou (a primeira rodada de 2026-11-15 foi descartada por
+   0 workers), e isso continua coberto. Testes em `bench/quota-eval.test.mjs` com o caso de `0-batch-coarse`
+   (handle presente, resposta em prosa, check verde → aceito) e com os casos que continuam reprovando (sem handle,
+   check vermelho).
+2. `bench/quota-eval.mjs` grava em cada linha `hostAnswerCorrect` e `checkPassed`, além de `workerAnswerMatches`, para
+   que a próxima reprovação se explique pelo JSONL sem os brutos da note2.
+3. `npm run doctor` (`src/doctor.ts`, `savingsVerdict`): o texto diz média −27% a −31% e lote −40% a −45% no custo do
+   host, 6 de 6 entregas certas, e que o custo do worker e a cota da assinatura ficaram de fora.
+4. Adendo no estudo de 2026-11-15 apontando para este.
+
+Conferência: as 24 tentativas `coarse` de `medium`/`batch`, repontuadas com `trialEvidence` + `trialAccepted` a
+partir dos streams do host, dão 24/24 aceitas (o check entra como verde nas 3 sem workspace: duas aceitas na época
+e a reconstruída). `tsc --noEmit` limpo; `vitest run` 1065 de 1065 testes em 53 arquivos.
 
 ## Nova rodada: não é necessária para fechar a #109
 
@@ -116,6 +120,5 @@ O middle atual é o Sol 6.2, não o 6.1 medido em novembro: B e C mediriam o wor
 
 ## Reavaliar
 
-- Quando a correção 1 entrar: rodar `quota-eval.test.mjs` e confirmar que uma tentativa como `0-batch-coarse` é aceita.
 - Se a #110 mostrar reprovações de novo, conferir primeiro `checkPassed` e `hostAnswerCorrect` antes de culpar o worker.
 - Os brutos da note2 (`~/scratch/polyagent-quota-20261115/`) são a única cópia das respostas dos workers desta rodada.

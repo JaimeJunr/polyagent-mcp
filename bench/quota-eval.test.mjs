@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { summarizeEvents, answerMatches, pairedSummary, trialAccepted, slimDelegateArgs, parseRepetitions, resolveWorker } from './quota-eval-core.mjs';
+import { summarizeEvents, answerMatches, pairedSummary, trialAccepted, trialEvidence, slimDelegateArgs, parseRepetitions, resolveWorker } from './quota-eval-core.mjs';
 
 test('reconciles streaming snapshots and preserves separate cache categories', () => {
   const events = [2, 7].map(output => ({type:'assistant', message:{id:'m1',model:'fixture-model',usage:{input_tokens:3,output_tokens:output,cache_read_input_tokens:40,cache_creation_input_tokens:5},content:[]}}));
@@ -36,6 +36,26 @@ test('accepts verified successful delegation and rejects absent delegation in co
   const run={answerCorrect:true,exitCode:0,isError:false,timeout:false,bridgeLog:[{outcome:'success'}],requiresDelegation:true,workerCount:1};
   assert.equal(trialAccepted(run),true);
   assert.equal(trialAccepted({...run,workerCount:0}),false);
+});
+
+// Issue #109: em 9 tentativas o worker respondeu em prosa (o brief do host não pedia o JSON), o código passou no
+// check e o host respondeu certo; o harness reprovou porque contava como worker só a resposta com o JSON da tarefa.
+test('counts a delegation whose worker answered in prose, as in 0-batch-coarse', () => {
+  const evidence=trialEvidence({hostAnswer:'```json\n{"done":true}\n```',expected:{done:true},checkStatus:0,
+    handles:['codex:01a1e133-9b3f-74d1-b649-ae4fd0957998'],workerAnswers:['Red: 6 testes, 5 falharam. Green: 6 de 6 passaram.']});
+  assert.deepEqual(evidence,{hostAnswerCorrect:true,checkPassed:true,answerCorrect:true,workerAnswerMatches:[false],workerCount:1});
+  const run={answerCorrect:evidence.answerCorrect,exitCode:0,isError:false,timeout:false,bridgeLog:[{outcome:'success'}],requiresDelegation:true,workerCount:evidence.workerCount};
+  assert.equal(trialAccepted(run),true);
+});
+
+test('still rejects a coarse trial with no worker handle or a red check', () => {
+  const base={hostAnswer:'{"done":true}',expected:{done:true},checkStatus:0,handles:[],workerAnswers:[]};
+  assert.equal(trialEvidence(base).workerCount,0);
+  const red=trialEvidence({...base,checkStatus:1,handles:['codex:abcdefgh1234']});
+  assert.equal(red.checkPassed,false);
+  assert.equal(red.answerCorrect,false);
+  assert.equal(trialEvidence({...base,checkStatus:null}).checkPassed,null);
+  assert.equal(trialEvidence({...base,checkStatus:null}).answerCorrect,true);
 });
 
 test('slim experiment retains the fixed Codex worker and complete prompt', () => {

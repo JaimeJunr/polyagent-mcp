@@ -127,7 +127,8 @@ function referenceShares(tokens: number): string {
  * Os três níveis têm Codex como titular e a reserva é o Claude (a mesma assinatura do host).
  * Sem Codex saudável, delegar por nível não poupa cota. Números: research/2026-11-15-limiar-tamanho.md
  * (adendo com o worker middle), medidos em custo de API do host; a economia de cota da assinatura NÃO
- * está demonstrada. O lote passou 3 de 6 com Luna e com Sol (issue #109): não afirmar economia nele.
+ * está demonstrada. O "3 de 6" do lote era falha do check do harness, não do worker: reavaliado, 6 de 6
+ * com Luna e com Sol (issue #109, research/2026-12-14-lote-delegado-reprovado.md).
  */
 export function savingsVerdict(installed: Engine[], unhealthy: Engine[]): SavingsVerdict {
   const usable = installed.filter((e) => !unhealthy.includes(e));
@@ -141,10 +142,10 @@ export function savingsVerdict(installed: Engine[], unhealthy: Engine[]): Saving
   if (usable.includes("codex")) {
     return {
       verdict: "codex-primary",
-      headline: "Num teste com o GPT-6.1 Sol como worker, delegar tarefa média poupou custo do host "
-        + `(-31%, 6 de 6 entregas certas); o middle atual (${TIERS.middle.primary.model}) não foi medido. Em lote só 3 de 6 `
-        + "delegações passaram: por entrega certa a economia não está demonstrada. Em tarefa minúscula custa mais (+67%). "
-        + "A economia de cota da assinatura não está demonstrada.",
+      headline: "Num teste com o GPT-6 Luna e o GPT-6.1 Sol como worker, delegar poupou custo do host em tarefa média "
+        + "(-27% a -31%) e em lote (-40% a -45%), com 6 de 6 entregas certas; o middle atual "
+        + `(${TIERS.middle.primary.model}) não foi medido. Em tarefa minúscula custa mais (+67%). Só o host foi medido: `
+        + "o custo do worker ficou de fora e a economia de cota da assinatura não está demonstrada.",
       reasons: ["O codex é o titular dos três níveis e é uma assinatura diferente da do host."],
     };
   }
