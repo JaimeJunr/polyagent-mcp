@@ -100,18 +100,26 @@ no `minimal` três tools a mais entram na lista de adiadas, o que puxa a razão 
 Tamanho de contexto por requisição nas transcrições de nível superior de `~/.claude/projects`
 (todos os projetos, sem subagentes): respostas do assistente com `timestamp` de 2026-12-08T02:15Z a
 2026-12-15T02:15Z, deduplicadas por (id da mensagem, `requestId`) entre todos os arquivos, para que
-sessão retomada ou bifurcada não conte o histórico copiado duas vezes. 10.854 requisições; soma de
-entrada + escrita + leitura de cache:
+sessão retomada ou bifurcada não conte o histórico copiado duas vezes. 10.799 requisições; soma de
+entrada + escrita + leitura de cache. Reproduzir com o [script de agregação](../bench/contexto-por-requisicao.mjs):
+
+```bash
+node bench/contexto-por-requisicao.mjs --desde 2026-12-08T02:15Z --ate 2026-12-15T02:15Z
+```
+
+As transcrições são locais e não vão para o repositório; o script roda em qualquer máquina com
+Claude Code e mede a janela que se pedir.
 
 | Percentil | Tokens por requisição | `full` (+4.156) | `minimal` (+2.881) |
 |---|---:|---:|---:|
-| p10 | 177.774 | 2,3% | 1,6% |
-| p50 | 267.216 | 1,6% | 1,1% |
-| p90 | 367.689 | 1,1% | 0,8% |
+| p10 | 177.683 | 2,3% | 1,6% |
+| p50 | 266.912 | 1,6% | 1,1% |
+| p90 | 366.428 | 1,1% | 0,8% |
 
 Uma primeira passada filtrava por data de modificação do arquivo e deduplicava só dentro de cada
 arquivo: contou 179.463 requisições e mediana de 251 mil. Foi descartada; os números acima a
-substituem.
+substituem. Uma segunda passada em Python, sem limite superior na janela, deu 10.854 requisições e
+os mesmos percentuais; a tabela usa o script publicado.
 
 Esse acréscimo é cobrado quase todo como leitura de cache, como o resto do contexto, então a
 proporção vale também para o custo. Projeção, não medida: refazendo o piloto com a superfície de
