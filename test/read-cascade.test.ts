@@ -5,7 +5,7 @@ import path from "node:path";
 import { resolveReadTool, quotaCandidates, quotaErrorMessage, type Engine } from "../src/cli.js";
 
 const repoRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
-const indexSrc = readFileSync(path.join(repoRoot, "src", "index.ts"), "utf8");
+const indexSrc = readFileSync(path.join(repoRoot, "src", "server.ts"), "utf8");
 
 const READ_TOOLS = ["explore", "read_slice", "web_lookup"] as const;
 const all: (e: Engine) => boolean = (e) => e !== "cursor";

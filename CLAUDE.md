@@ -8,7 +8,7 @@ An MCP server (stdio) that lets any MCP host delegate to headless coding-agent C
 Claude Code, and an opt-in Cursor fallback. The fleet handles implementation, project mapping,
 surgical reads, filtered command output, and web lookups without putting the worker's full raw
 context into the caller. The design goal of every tool is **context economy**: `format()` in
-`src/index.ts` logs the char count returned to context, because that char count is the real cost
+`src/server.ts` logs the char count returned to context, because that char count is the real cost
 being optimized.
 
 ## Commands
@@ -29,9 +29,13 @@ There is no linter configured. `npm run build` (tsc, `strict: true`) is the type
 Small modules under `src/`, with pure logic covered by `test/*.test.ts`. The split exists so
 the **pure logic is testable without spawning a worker process**:
 
-- `index.ts` — MCP server + tool registrations (eleven tools: `delegate`, `explore`,
+- `index.ts` — boot only (issue #118): `sandboxPreflight()`, boot syncs of CLAUDE.md and skill,
+  `loadSkillCatalog()` and `serveStdio(() => createPolyagentServer(catalog))`. `dist/index.js` stays the bin.
+- `server.ts` — `createPolyagentServer(skillCatalog, profile)` builds the MCP server + tool registrations
+  (eleven tools: `delegate`, `explore`,
   `read_slice`, `run_filtered`, `web_lookup`, `fan_out`, `generate_image`, `follow_up`,
-  `bridge_stats`, `decide`, `rate`).
+  `bridge_stats`, `decide`, `rate`) with no transport, preflight or disk write, so it can be built
+  in-process. Tests that pin tool wiring by source text read `server.ts`.
   Owns tool descriptions and the shared `routing` params (`cwd`/`model`/`effort`). The second arg
   to `new McpServer(...)` is an `instructions` string that states the routing boundary
   (read/locate/web/grunt-work → bridge tools; native Read only when about to edit). These load at
@@ -97,19 +101,21 @@ the **pure logic is testable without spawning a worker process**:
   `<!-- polyagent-mcp-managed: routing-skill v=… -->` marker: a same-name file without it is user-owned
   and never written. `npm run install-skill` (`src/installSkill.ts`, `--dry-run`) creates it; boot only
   refreshes marked copies, never creates, never throws. `POLYAGENT_SKILL=off` disables the boot refresh.
-  Since issue #119 `index.ts` also serves the same text through the MCP Skills extension
+  Since issue #119 `server.ts` also serves the same text through the MCP Skills extension
   (`SkillCatalog` + `memorySkillFiles` from `@modelcontextprotocol/server/ext/skills`, SDK v2.4.0):
   Claude Code 2.1.331+ lists it as `polyagent:polyagent` with no install, and only name + description
   enter the context. `claude -p` does not load MCP skills. Claude Code sends `skills/get` only on a
   2026-07-28 connection, so the server boots through `serveStdio(createPolyagentServer)` (era chosen per
   connection), not `StdioServerTransport` + `connect()`, which only speaks 2025. Tests that fake `McpServer` must also
   `vi.mock("@modelcontextprotocol/server/ext/skills")`, or `attach()` throws on the fake.
-- `doctor.ts` / `doctorCli.ts` — `npm run doctor` inicia o servidor de `dist/` com os syncs de CLAUDE.md e skill
-  desligados. O custo fixo soma descrição e JSON do `inputSchema` das tools alwaysLoad, instruções do
-  servidor e texto do `SessionStart` quando disponível e ativo. `savingsVerdict` avalia a saúde das engines
+- `doctor.ts` / `doctorCli.ts` — `npm run doctor` monta o servidor em processo (`InMemoryTransport`, sem
+  subir processo, sem preflight nem syncs de boot). O custo fixo soma descrição e JSON do `inputSchema` das
+  tools alwaysLoad, instruções do servidor, texto do `SessionStart` quando disponível e ativo e, desde a
+  #121, nome + descrição das skills servidas pelo MCP (`skillListingChars`). `savingsVerdict` avalia a saúde das engines
   e se a configuração poupa custo do host. `test/fixed-cost.test.ts` mede o perfil `full` a partir do código
   fonte e aplica `FIXED_COST_CEILING` (só desce). Os dois leem a superfície por `src/serverSurface.ts` e somam
-  com `fixedCostTotal`; a frase AA vem só de `AA_LINE` em `claudeMd.ts`. Medição e método em `research/2026-11-30-code-mode-e-custo-fixo.md`.
+  com `fixedCostTotal`; a frase AA vem só de `AA_LINE` em `claudeMd.ts`. Medição e método em `research/2026-11-30-code-mode-e-custo-fixo.md`;
+  rebase do teto com a listagem da skill em `research/2026-12-14-custo-fixo-listagem-skill.md`.
 
 ### Engines & tiers (multi-CLI)
 
@@ -264,7 +270,7 @@ Jev is not an engine and is not part of `TIERS` or `FAST_CANDIDATES`. Key resolu
 `OPENROUTER_API_KEY`, then `.openrouter.key` in `~/.local/share/opencode/auth.json`, then the system
 keyring: `lookupKeyringSecret(OPENROUTER_KEYRING_ATTRS)` in `cli.ts` runs `secret-tool lookup` on the
 item the `secret-request --keyring openrouter --env OPENROUTER_API_KEY` skill stores (5 s timeout;
-`index.ts` caches only a hit). Found 2026-10-24: the registered server had neither env nor file, so
+`server.ts` caches only a hit). Found 2026-10-24: the registered server had neither env nor file, so
 every decision since 2026-10-19 logged `choice: null` although the flags were on.
 "Jev" names the integration, not the model: `JEV_MODEL` (`resolveJevModel`, env
 `POLYAGENT_JEV_MODEL`) defaults to `baseten/elephant-1:free` — free, same `/v1/systemone` schema.
@@ -356,7 +362,7 @@ points, all in `cli.ts`:
   A nota usa `codexEnvCause` para distinguir CODEX_HOME ausente, filesystem read-only e falha do
   app-server, com trecho de stderr em uma linha (até 200 caracteres), redigido antes do corte.
   `fallbackFrom` carrega causa, stderr redigido (até 500 caracteres) e duração, inclusive quando
-  o retry falha. O boundary de chamada em `index.ts` grava a tentativa codex uma única vez com
+  o retry falha. O boundary de chamada em `server.ts` grava a tentativa codex uma única vez com
   `outcome: "failure"` e `error`, sem `sessionId` para preservar o join de `ratingStats`; assim
   o health aprende a falha. A tentativa seguinte pertence à engine efetiva. `logUsage` segue
   best-effort, nunca lança. Erros codex fora de ambiente não disparam esse retry.
@@ -564,7 +570,7 @@ points, all in `cli.ts`:
 - **`read_slice` must return source lines, not just `file:line` prefixes** — this is an explicit
   instruction in `readSlicePrompt` and was a real regression (commit c41c2af). Preserve it.
 - **`read_slice` blocks full-file/verbatim dumps before spawning a worker.** `isFullFileRequest` in
-  `prompts.ts` is a deterministic code guard called by the handler in `index.ts`, not just prompt text;
+  `prompts.ts` is a deterministic code guard called by the handler in `server.ts`, not just prompt text;
   the prompt's soft-guard remains fallback coverage for regex misses.
 - **`generate_image` is codex-only.** It is the sole tool with no cursor fallback: the built-in
   `image_gen`/`gpt-image-2` (keyless, via the ChatGPT/Codex subscription) exists only in codex, so the

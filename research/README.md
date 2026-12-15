@@ -18,6 +18,7 @@ matriz `TIERS` em `src/cli.ts`). Não substitui benchmark público: junta o que 
 
 | Data | Estudo | Decidiu / cobre |
 |---|---|---|
+| 2026-12-14 | [Custo fixo conta a listagem da skill](2026-12-14-custo-fixo-listagem-skill.md) | Medição em processo; listagem da skill servida pelo MCP (517 caracteres, com o prefixo `polyagent:`) entra no total, 10.661 → 11.178; teto rebaseado de 11.000 para 11.600 sem aumento de custo real |
 | 2026-12-14 | [GPT-6.3 Astra no nível high](2026-12-14-gpt-6-3-astra.md) | **Aplicado:** high → Astra 6.3 high (codex-cli 0.177.4 confirmado); índice de código 54 a US$ 2,15, degrau middle → high cai de 5,6× para 3,8× |
 | 2026-11-30 | [Code Mode da Cloudflare e o custo fixo](2026-11-30-code-mode-e-custo-fixo.md) | `search` + `execute` descartado (11 tools, não 2.500); bloco de níveis repetido 5×, schema pesa 2× a descrição; meta ≤ 12.000 caracteres com teste-catraca, sem tirar tool do carregamento |
 | 2026-11-21 | [Calibração do proxy de custo contra a cota real](2026-11-21-calibracao-cota.md) | **Medido:** Codex 5,46 M tokens-equivalentes por 1% semanal (erro 1,5%); Claude conta Team, janela de 5 h: Sonnet 0,574 %/US$ na tarefa média, 0,761 na saída longa, Opus 0,411 (erro 1%); saída pesa 1,8× o cache por dólar; conta Max do app só passiva (~0,67 %/US$) |

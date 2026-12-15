@@ -8,7 +8,7 @@ import {
 } from "../src/cli.js";
 
 const repoRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
-const indexSrc = readFileSync(path.join(repoRoot, "src", "index.ts"), "utf8");
+const indexSrc = readFileSync(path.join(repoRoot, "src", "server.ts"), "utf8");
 
 const AUX = ["explore", "read_slice", "run_filtered", "web_lookup"] as const;
 const NON_CODEX_ENGINES = (Object.keys(ENGINE_CAPABILITIES) as Engine[])

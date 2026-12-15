@@ -12,6 +12,7 @@ const SOURCES = [
   ["src", "usage.ts"],
   ["src", "agents.ts"],
   ["src", "index.ts"],
+  ["src", "server.ts"],
   ["hooks", "prefer-polyagent.mjs"],
 ];
 
