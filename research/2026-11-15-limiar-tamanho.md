@@ -1,5 +1,9 @@
 # Limiar de tamanho: a partir de quando delegar antes de explorar compensa
 
+> **Correção 2026-12-14:** as reprovações de `medium` e `batch` (3/6) eram do check do harness, não do worker: o código
+> passou no check em 9 de 9 tentativas reprovadas. Reavaliado, o `coarse` fica 6/6 nas duas tarefas com os dois workers.
+> Ver [2026-12-14-lote-delegado-reprovado.md](2026-12-14-lote-delegado-reprovado.md).
+
 Data: 2026-11-15. Pergunta: o piloto mostrou que delegar a tarefa inteira antes de explorar reduz o custo do host
 em tarefa pequena (implement) e em lote. Esse ganho vale também para uma correção de uma linha?
 

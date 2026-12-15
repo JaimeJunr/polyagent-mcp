@@ -11,11 +11,13 @@ describe("savingsVerdict", () => {
     expect(v.headline).toContain("não está demonstrada");
   });
 
-  it("não afirma economia no lote: só 3 de 6 delegações passaram (issue #109)", () => {
+  it("lote: -40% a -45% no host com 6 de 6 entregas certas, depois da reavaliação (issue #109)", () => {
     const v = savingsVerdict(["codex", "claude"], []);
-    expect(v.headline).not.toMatch(/lote -40% a -45%/);
-    expect(v.headline).toContain("3 de 6");
+    expect(v.headline).toContain("lote (-40% a -45%");
+    expect(v.headline).toContain("6 de 6");
+    expect(v.headline).not.toContain("3 de 6");
     expect(v.headline).toContain("+67%");
+    expect(v.headline).toContain("custo do worker");
   });
 
   it("não atribui ao middle de hoje o resultado medido com o GPT-6.1 Sol", () => {

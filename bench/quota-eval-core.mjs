@@ -69,6 +69,21 @@ export function trialAccepted(run) {
     && (!run.requiresDelegation || run.workerCount > 0);
 }
 
+/**
+ * Evidência separada de uma tentativa. `workerCount` conta delegações que devolveram handle de worker: o critério
+ * existe para provar que o braço `coarse` delegou. Antes contava só respostas de worker com o JSON da tarefa, e isso
+ * reprovou 9 entregas certas cujo brief pedia resumo em prosa (issue #109, research/2026-12-14-lote-delegado-reprovado.md).
+ * `hasCheck` false = tarefa sem check (`checkPassed` null). Com check, só status 0 passa: o `spawnSync` devolve
+ * status null quando o check não sobe ou morre por sinal, e isso reprova.
+ * @param {{hostAnswer:string,expected:Record<string, unknown>,hasCheck:boolean,checkStatus:number|null,handles:string[],workerAnswers:string[]}} trial
+ */
+export function trialEvidence({hostAnswer,expected,hasCheck,checkStatus,handles,workerAnswers}) {
+  const hostAnswerCorrect = answerMatches(hostAnswer, expected);
+  const checkPassed = hasCheck ? checkStatus === 0 : null;
+  return {hostAnswerCorrect,checkPassed,answerCorrect:hostAnswerCorrect && checkPassed !== false,
+    workerAnswerMatches:workerAnswers.map(answer => answerMatches(answer, expected)),workerCount:handles.length};
+}
+
 /** @param {string} prompt @param {string} cwd */
 export function slimDelegateArgs(prompt,cwd) {
   if (!prompt.trim()) throw new Error(`invalid prompt: received ${JSON.stringify(prompt)}, expected non-empty string`);

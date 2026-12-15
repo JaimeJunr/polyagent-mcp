@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync, appendFileSync, existsSync, rea
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID, createHash } from 'node:crypto';
-import { LEAN, summarizeEvents, answerMatches, pairedSummary, trialAccepted, parseRepetitions, resolveWorker } from './quota-eval-core.mjs';
+import { LEAN, summarizeEvents, pairedSummary, trialAccepted, trialEvidence, parseRepetitions, resolveWorker } from './quota-eval-core.mjs';
 import { ARMS, HOST_MODEL, HOST_EFFORT, REPETITIONS, TASKS, createFixtures, ledgerCheckScript } from './quota-eval-fixtures.mjs';
 import { BATCH_TASK, createBatchFixture, batchCheckScript } from './quota-batch-fixture.mjs';
 import { TINY_TASK, MEDIUM_TASK, createSizeFixture, tinyCheckScript, mediumCheckScript } from './quota-size-fixtures.mjs';
@@ -101,12 +101,13 @@ async function attempt(arm,task,rep) {
     : task.id === 'tiny' ? tinyCheckScript(workspace) : task.id === 'medium' ? mediumCheckScript(workspace) : null;
   const check = checkScript ? spawnSync(process.execPath,['--input-type=module','-e',checkScript],{encoding:'utf8'}) : null;
   const workers = workerUsage(summary.handles);
-  const workerAnswerMatches = summary.workerAnswers.map(answer=>answerMatches(answer,task.expected));
+  const evidence = trialEvidence({hostAnswer:summary.answer,expected:task.expected,hasCheck:check !== null,checkStatus:check ? check.status : null,handles:summary.handles,workerAnswers:summary.workerAnswers});
   const bridgeLog = jsonLines(log).map(entry => ({tool:entry.tool,engine:entry.engine,model:entry.model,outcome:entry.outcome,durationMs:entry.durationMs,outChars:entry.outChars}));
   const row = {task:task.id,project:task.project,rep,arm,startedUtc:new Date(started).toISOString(),durationMs:Date.now()-started,
-    exitCode:run.code,timeout:run.timedOut,isError:summary.isError,accepted:trialAccepted({answerCorrect:answerMatches(summary.answer,task.expected) && (!check || check.status === 0),exitCode:run.code,isError:summary.isError,timeout:run.timedOut,bridgeLog,requiresDelegation:arm==='coarse'||arm==='slim',workerCount:workerAnswerMatches.filter(Boolean).length}),
+    exitCode:run.code,timeout:run.timedOut,isError:summary.isError,accepted:trialAccepted({answerCorrect:evidence.answerCorrect,exitCode:run.code,isError:summary.isError,timeout:run.timedOut,bridgeLog,requiresDelegation:arm==='coarse'||arm==='slim',workerCount:evidence.workerCount}),
+    hostAnswerCorrect:evidence.hostAnswerCorrect,checkPassed:evidence.checkPassed,
     costUsd:summary.costUsd,hostTokens:summary.tokens,hostTokensFromStream:summary.streamTokens,hostTokenSource:summary.tokenSource,hostModelUsage:summary.modelUsage,
-    toolNames:summary.tools.map(tool => tool.name),workers,workerHandlesCount:summary.handles.length,workerAnswerMatches,
+    toolNames:summary.tools.map(tool => tool.name),workers,workerHandlesCount:summary.handles.length,workerAnswerMatches:evidence.workerAnswerMatches,
     bridgeLog,
     contextSha256:createHash('sha256').update(context).digest('hex'),contextChars:context.length,
     stopReason:run.timedOut ? 'timeout' : summary.isError ? 'host_error' : null};
