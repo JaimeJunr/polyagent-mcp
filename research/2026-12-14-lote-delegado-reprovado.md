@@ -122,3 +122,5 @@ O middle atual é o Sol 6.2, não o 6.1 medido em novembro: B e C mediriam o wor
 
 - Se a #110 mostrar reprovações de novo, conferir primeiro `checkPassed` e `hostAnswerCorrect` antes de culpar o worker.
 - Os brutos da note2 (`~/scratch/polyagent-quota-20261115/`) são a única cópia das respostas dos workers desta rodada.
+- Os JSONL de novembro (`research/bench/2026-11-16-limiar-tamanho-*.jsonl`) guardam o `accepted` do critério antigo,
+  e o modo `summarize` do harness lê esse campo: nesses arquivos ele ainda mostra 3/6. A taxa reavaliada é a deste estudo.
