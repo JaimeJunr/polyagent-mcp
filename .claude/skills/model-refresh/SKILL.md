@@ -76,4 +76,4 @@ Decisão de lugar é do dono: apresente a escada proposta (nota, custo/tarefa, s
 ## 4. Registrar
 
 Novo estudo em `research/AAAA-MM-DD-<assunto>.md` + linha em `research/README.md`. O comentário da
-matriz aponta para o estudo. Entrega: skill `ship`.
+matriz aponta para o estudo. Entrega: skill `pr`.

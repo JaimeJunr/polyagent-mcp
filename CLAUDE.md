@@ -710,7 +710,7 @@ when an agent runs here.
 
 - **Skills** (`.claude/skills/`): `model-refresh` (new model released → ids, placement, tests,
   docs), `run-bench` (measure models on the real bridge path), `add-engine` (touch points for a new
-  CLI), `ship` (commit → PR → merge → rebuild `dist/` → MCP restart). Each one's `description` says
+  CLI), `pr` (commit → PR → merge → rebuild `dist/` → MCP restart). Each one's `description` says
   when it applies.
 - **Hooks** (`.claude/settings.json`, versioned): `polyagent-git-sync.sh` (SessionStart,
   fast-forward only on a clean tree) and `polyagent-pr-reminder.sh` (after `git push`, reminds to
