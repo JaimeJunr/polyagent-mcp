@@ -18,7 +18,7 @@ opt-in fallback. See [`README.md`](README.md) for the tool list and env vars.
 ## 0. Prerequisites — verify, don't assume
 
 ```bash
-node -v                 # need >= 18
+node -v                 # need >= 20 (package.json "engines")
 bwrap --version         # bubblewrap is REQUIRED: the server refuses to start without it
 ```
 
